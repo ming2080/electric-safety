@@ -260,3 +260,68 @@ export interface EnergyTariffSegment {
   color: string;
   price: string;
 }
+
+export type GenerationSummaryTrend = 'up' | 'down' | 'plain';
+
+/** 发电监测页监测综合信息汇总卡 */
+export interface GenerationSummaryCard {
+  label: string;
+  value: string;
+  unit: string;
+  valueColorClass: string;
+  footnote: string;
+  footnoteType: GenerationSummaryTrend;
+  badge: string;
+  badgeColorClass: string;
+}
+
+/** 发电监测页资源树分组（光伏 / 风力） */
+export interface GenerationZoneGroup {
+  id: 'pv' | 'wind';
+  name: string;
+  icon: 'sun' | 'wind';
+  iconColorClass: string;
+  zones: string[];
+}
+
+/** 发电监测页选中区域的并网信息 */
+export interface GenerationZoneInfo {
+  irradiance: string;
+  capacity: string;
+  tariff: string;
+  gridType: string;
+  gridDate: string;
+}
+
+/** 发电监测页仪表盘数值（实时功率 / 今日发电量） */
+export interface GenerationGauge {
+  label: string;
+  value: string;
+  unit: string;
+  valueColorClass: string;
+  ringClass: string;
+  glowClass: string;
+}
+
+/** 发电监测页分期发电量与预估收益 */
+export interface GenerationPeriodStat {
+  label: string;
+  value: string;
+  valueColorClass: string;
+  revenueLabel: string;
+  revenueValue: string;
+  revenueColorClass: string;
+}
+
+export type GenerationInverterStatus = '正常' | '异常';
+
+/** 发电监测页逆变器遥测记录，按近期时间降序排列 */
+export interface GenerationInverter {
+  status: GenerationInverterStatus;
+  sn: string;
+  name: string;
+  rated: string;
+  active: string;
+  daily: string;
+  total: string;
+}

@@ -22,6 +22,19 @@ import {
   Sparkles,
   Calendar
 } from 'lucide-react';
+import {
+  GENERATION_ABNORMAL_INVERTERS,
+  GENERATION_GAUGES,
+  GENERATION_HOURS,
+  GENERATION_NORMAL_INVERTERS,
+  GENERATION_PERIOD_STATS,
+  GENERATION_POWER_CURVE,
+  GENERATION_REVENUE_BARS,
+  GENERATION_SUMMARY_CARDS,
+  GENERATION_ZONE_GROUPS,
+  GENERATION_ZONE_INFO,
+  summarizeGenerationInverters
+} from '../data/generationMonitoring';
 
 interface GenerationMonitoringViewProps {
   plantName: string;
@@ -42,23 +55,17 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  // 24-hour slots (1点 to 23点) matching screenshot
-  const hoursList = Array.from({ length: 23 }, (_, i) => `${i + 1}点`);
-  const powerCurveData = [0, 0, 45, 120, 250, 380, 520, 710, 840, 950, 780, 620, 450, 310, 210, 120, 40, 10, 0, 0, 0, 0, 0];
-  const revenueBarData = [0, 0, 12, 35, 75, 120, 180, 250, 320, 410, 520, 680, 590, 450, 320, 210, 130, 45, 10, 0, 0, 0, 0];
-
-  // Inverter equipment telemetry sorted descending by recent time
-  const normalInverters = [
-    { status: '正常', sn: '6T2339033497', name: 'INV-6T2339033497', rated: '40.000 kW', active: '8.804 kW', daily: '31.57 kWh', total: '4.2万kWh' },
-    { status: '正常', sn: '6T2339045937', name: 'INV-6T2339045937', rated: '40.000 kW', active: '8.804 kW', daily: '23.57 kWh', total: '4.2万kWh' },
-    { status: '正常', sn: 'TA2350054328', name: 'INV-TA2350054328', rated: '40.000 kW', active: '8.804 kW', daily: '31.57 kWh', total: '4.2万kWh' },
-  ];
-
-  const abnormalInverters = [
-    { status: '异常', sn: '6T2339033497', name: 'INV-6T2339033497', rated: '40.000 kW', active: '0.00kW', daily: '12.00 kWh', total: '4.2万kWh' },
-    { status: '正常', sn: '6T2339045937', name: 'INV-6T2339045937', rated: '40.000 kW', active: '8.804 kW', daily: '23.57 kWh', total: '4.2万kWh' },
-    { status: '正常', sn: 'TA2350054328', name: 'INV-TA2350054328', rated: '40.000 kW', active: '8.804 kW', daily: '31.57 kWh', total: '4.2万kWh' },
-  ];
+  const summaryCards = GENERATION_SUMMARY_CARDS;
+  const zoneGroups = GENERATION_ZONE_GROUPS;
+  const zoneInfo = GENERATION_ZONE_INFO;
+  const gauges = GENERATION_GAUGES;
+  const periodStats = GENERATION_PERIOD_STATS;
+  const hoursList = GENERATION_HOURS;
+  const powerCurveData = GENERATION_POWER_CURVE;
+  const revenueBarData = GENERATION_REVENUE_BARS;
+  const normalInverters = GENERATION_NORMAL_INVERTERS;
+  const abnormalInverters = GENERATION_ABNORMAL_INVERTERS;
+  const inverterSummary = summarizeGenerationInverters([...normalInverters, ...abnormalInverters]);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -78,77 +85,24 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-          {/* Card 1 */}
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between relative overflow-hidden">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当前总装机容量</div>
-              <div className="text-lg font-bold text-cyan-300 font-sans tabular-nums">13234.13 <span className="text-[10px] text-slate-400 font-normal">mW</span></div>
+          {summaryCards.map((card) => (
+            <div key={card.label} className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between relative overflow-hidden">
+              <div>
+                <div className="text-slate-400 text-[11px] mb-1">{card.label}</div>
+                <div className={`text-lg font-bold ${card.valueColorClass} font-sans tabular-nums`}>{card.value} <span className="text-[10px] text-slate-400 font-normal">{card.unit}</span></div>
+              </div>
+              <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
+                {card.footnoteType === 'up' ? (
+                  <span className="text-emerald-400 flex items-center"><ArrowUpRight className="w-3 h-3" /> {card.footnote}</span>
+                ) : card.footnoteType === 'down' ? (
+                  <span className="text-rose-400 flex items-center">{card.footnote}</span>
+                ) : (
+                  <span className="text-slate-400">{card.footnote}</span>
+                )}
+                <span className={`${card.badgeColorClass} font-bold px-2 py-0.5 rounded border`}>{card.badge}</span>
+              </div>
             </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 flex items-center"><ArrowUpRight className="w-3 h-3" /> 较上月 1.23%</span>
-              <span className="text-cyan-400 font-bold bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">装机容量</span>
-            </div>
-          </div>
-
-          {/* Card 2 */}
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between relative overflow-hidden">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当前出力设备数</div>
-              <div className="text-lg font-bold text-white font-sans tabular-nums">56 <span className="text-[10px] text-slate-400 font-normal">个</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-slate-400">总设备数58个</span>
-              <span className="text-amber-400 font-bold bg-amber-950 px-2 py-0.5 rounded border border-amber-800">出力设备</span>
-            </div>
-          </div>
-
-          {/* Card 3 */}
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between relative overflow-hidden">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当前实时功率</div>
-              <div className="text-lg font-bold text-amber-300 font-sans tabular-nums">9446.54 <span className="text-[10px] text-slate-400 font-normal">mW</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 flex items-center"><ArrowUpRight className="w-3 h-3" /> 较上月 11.23%</span>
-              <span className="text-emerald-400 font-bold bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">发电功率</span>
-            </div>
-          </div>
-
-          {/* Card 4 */}
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between relative overflow-hidden">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">今日发电量</div>
-              <div className="text-lg font-bold text-cyan-300 font-sans tabular-nums">13234.13 <span className="text-[10px] text-slate-400 font-normal">kW/h</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-rose-400 flex items-center">较昨日 3.52% ↓</span>
-              <span className="text-indigo-400 font-bold bg-indigo-950 px-2 py-0.5 rounded border border-indigo-800">日发电量</span>
-            </div>
-          </div>
-
-          {/* Card 5 */}
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between relative overflow-hidden">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">本月发电量</div>
-              <div className="text-lg font-bold text-emerald-300 font-sans tabular-nums">2346.54 <span className="text-[10px] text-slate-400 font-normal">mW/h</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 flex items-center"><ArrowUpRight className="w-3 h-3" /> 较上月 33.52%</span>
-              <span className="text-purple-400 font-bold bg-purple-950 px-2 py-0.5 rounded border border-purple-800">月发电量</span>
-            </div>
-          </div>
-
-          {/* Card 6 */}
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between relative overflow-hidden">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">本年度发电量</div>
-              <div className="text-lg font-bold text-yellow-300 font-sans tabular-nums">12245.09 <span className="text-[10px] text-slate-400 font-normal">mW/h</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 flex items-center"><ArrowUpRight className="w-3 h-3" /> 较上年 43.52%</span>
-              <span className="text-yellow-500 font-bold bg-yellow-950 px-2 py-0.5 rounded border border-yellow-800">年发电量</span>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -172,49 +126,39 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
               全部
             </button>
 
-            {/* 光伏发电 Group */}
-            <div>
-              <button 
-                onClick={() => setTreeExpanded({...treeExpanded, pv: !treeExpanded.pv})}
-                className="flex items-center justify-between w-full px-3 py-2 text-slate-300 hover:text-white transition-colors cursor-pointer font-medium"
-              >
-                <span className="flex items-center gap-2"><Sun className="w-3.5 h-3.5 text-amber-400" /> 光伏发电</span>
-                {treeExpanded.pv ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-              </button>
+            {zoneGroups.map((group) => (
+              <div key={group.id}>
+                <button 
+                  onClick={() => setTreeExpanded({...treeExpanded, [group.id]: !treeExpanded[group.id]})}
+                  className="flex items-center justify-between w-full px-3 py-2 text-slate-300 hover:text-white transition-colors cursor-pointer font-medium"
+                >
+                  <span className="flex items-center gap-2">
+                    {group.icon === 'sun' ? <Sun className={`w-3.5 h-3.5 ${group.iconColorClass}`} /> : <Activity className={`w-3.5 h-3.5 ${group.iconColorClass}`} />}
+                    {group.name}
+                  </span>
+                  {treeExpanded[group.id] ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                </button>
 
-              {treeExpanded.pv && (
-                <div className="pl-5 space-y-1 mt-1 border-l border-slate-800 ml-3">
-                  {[
-                    '区域1屋顶光伏', '区域2屋顶光伏', '区域3屋顶光伏',
-                    '区域1屋顶光伏', '区域2屋顶光伏', '区域3屋顶光伏'
-                  ].map((zone, idx) => {
-                    const uniqueKey = `${zone}-${idx}`;
-                    return (
-                      <button
-                        key={uniqueKey}
-                        onClick={() => setSelectedZone(zone)}
-                        className={`w-full text-left px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
-                          selectedZone === zone ? 'bg-amber-500/20 text-amber-300 font-bold border-l-2 border-amber-400' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-                        }`}
-                      >
-                        {zone}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* 风力发电 Group */}
-            <div>
-              <button 
-                onClick={() => setTreeExpanded({...treeExpanded, wind: !treeExpanded.wind})}
-                className="flex items-center justify-between w-full px-3 py-2 text-slate-300 hover:text-white transition-colors cursor-pointer font-medium"
-              >
-                <span className="flex items-center gap-2"><Activity className="w-3.5 h-3.5 text-cyan-400" /> 风力发电</span>
-                {treeExpanded.wind ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-              </button>
-            </div>
+                {treeExpanded[group.id] && group.zones.length > 0 && (
+                  <div className="pl-5 space-y-1 mt-1 border-l border-slate-800 ml-3">
+                    {group.zones.map((zone, idx) => {
+                      const uniqueKey = `${zone}-${idx}`;
+                      return (
+                        <button
+                          key={uniqueKey}
+                          onClick={() => setSelectedZone(zone)}
+                          className={`w-full text-left px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
+                            selectedZone === zone ? 'bg-amber-500/20 text-amber-300 font-bold border-l-2 border-amber-400' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                          }`}
+                        >
+                          {zone}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
 
@@ -227,15 +171,15 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
               <h3 className="font-bold text-white text-sm font-sans flex items-center gap-2">
                 <span>#{selectedZone}</span>
                 <span className="text-amber-300 font-mono text-xs bg-amber-950/80 px-2.5 py-0.5 rounded border border-amber-800">
-                  ☀ 辐照度 45.89 W/m²
+                  ☀ 辐照度 {zoneInfo.irradiance}
                 </span>
               </h3>
             </div>
             <div className="flex items-center gap-4 text-xs font-mono text-slate-300">
-              <span>装机容量: <strong className="text-white">159kW</strong></span>
-              <span>上网电价: <strong className="text-amber-300">0.6603元/度</strong></span>
-              <span>并网类型: <strong className="text-cyan-300">自发自用余电上网</strong></span>
-              <span>并网日期: <strong className="text-emerald-300">2026-10-16</strong></span>
+              <span>装机容量: <strong className="text-white">{zoneInfo.capacity}</strong></span>
+              <span>上网电价: <strong className="text-amber-300">{zoneInfo.tariff}</strong></span>
+              <span>并网类型: <strong className="text-cyan-300">{zoneInfo.gridType}</strong></span>
+              <span>并网日期: <strong className="text-emerald-300">{zoneInfo.gridDate}</strong></span>
             </div>
           </div>
 
@@ -244,40 +188,25 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
             
             {/* 2 Circular Gauge Cards */}
             <div className="md:col-span-2 grid grid-cols-2 gap-3">
-              {/* Gauge 1: 实时功率 */}
-              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full border-4 border-cyan-500/30 border-t-cyan-400 flex items-center justify-center shadow-[0_0_15px_rgba(6,182,212,0.3)]">
-                  <div className="font-bold text-cyan-300 font-mono text-xs">122.23<span className="text-[9px] block text-slate-400">kW</span></div>
+              {gauges.map((gauge) => (
+                <div key={gauge.label} className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col items-center justify-center text-center">
+                  <div className={`w-20 h-20 rounded-full border-4 ${gauge.ringClass} flex items-center justify-center ${gauge.glowClass}`}>
+                    <div className={`font-bold ${gauge.valueColorClass} font-mono text-xs`}>{gauge.value}<span className="text-[9px] block text-slate-400">{gauge.unit}</span></div>
+                  </div>
+                  <span className="text-slate-400 text-[11px] mt-2 font-medium">{gauge.label}</span>
                 </div>
-                <span className="text-slate-400 text-[11px] mt-2 font-medium">实时功率</span>
-              </div>
-
-              {/* Gauge 2: 今日发电量 */}
-              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 rounded-full border-4 border-amber-500/30 border-t-amber-400 flex items-center justify-center shadow-[0_0_15px_rgba(245,158,11,0.3)]">
-                  <div className="font-bold text-amber-300 font-mono text-xs">232.23<span className="text-[9px] block text-slate-400">kWh</span></div>
-                </div>
-                <span className="text-slate-400 text-[11px] mt-2 font-medium">今日发电量</span>
-              </div>
+              ))}
             </div>
 
             {/* 3 Right-Side Metric Cards matching screenshot */}
             <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1">
-                <span className="text-slate-400 text-[10px] block">2,955.49</span>
-                <span className="text-white text-xs font-bold block">本月发电量 (kWh)</span>
-                <div className="pt-1 border-t border-slate-900 text-[10px] text-cyan-300">955.49 元 (本月预估收益)</div>
-              </div>
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1">
-                <span className="text-cyan-300 text-[10px] block font-bold">1.31 万kWh</span>
-                <span className="text-white text-xs font-bold block">本年发电量 (万kWh)</span>
-                <div className="pt-1 border-t border-slate-900 text-[10px] text-amber-300">2,955.49 元 (本年预估收益)</div>
-              </div>
-              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1">
-                <span className="text-emerald-300 text-[10px] block font-bold">13.31 万kWh</span>
-                <span className="text-white text-xs font-bold block">累计发电量 (万kWh)</span>
-                <div className="pt-1 border-t border-slate-900 text-[10px] text-emerald-400">52,955.49 元 (累计收益)</div>
-              </div>
+              {periodStats.map((stat) => (
+                <div key={stat.label} className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-1">
+                  <span className={`${stat.valueColorClass} text-[10px] block ${stat.valueColorClass === 'text-slate-400' ? '' : 'font-bold'}`}>{stat.value}</span>
+                  <span className="text-white text-xs font-bold block">{stat.label}</span>
+                  <div className={`pt-1 border-t border-slate-900 text-[10px] ${stat.revenueColorClass}`}>{stat.revenueValue} ({stat.revenueLabel})</div>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -371,7 +300,7 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
             <span className="w-2 h-4 bg-amber-400 rounded-full shadow-[0_0_10px_#f59e0b]"></span>
             <h3 className="font-bold text-white text-sm font-sans tracking-wide">设备发电监测 (按近期时间降序排列)</h3>
           </div>
-          <span className="text-[11px] text-slate-400">逆变器群实时遥测状态监控</span>
+          <span className="text-[11px] text-slate-400">逆变器群实时遥测状态监控 · 共 {inverterSummary.total} 台 · {inverterSummary.abnormalCount} 台异常</span>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
