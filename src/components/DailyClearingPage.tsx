@@ -1,7 +1,21 @@
 import React, { useState } from 'react';
-import { 
-  Database, Search, Filter, RefreshCw, CheckCircle2, FileText, Calendar, X, ChevronRight, ChevronDown, Activity, DollarSign 
+import {
+  Database, Search, Filter, RefreshCw, CheckCircle2, FileText, Calendar, X, ChevronRight, ChevronDown, Activity, DollarSign
 } from 'lucide-react';
+import {
+  CONTRACT_CODES,
+  DAILY_CLEARING_RECORDS,
+  DEFAULT_DATE_RANGE,
+  DEFAULT_DETAIL_RECORD,
+  DEFAULT_GENERATE_RECORD,
+  GENERATE_TRADE_ROWS,
+  HOURLY_POWER_SLOTS
+} from '../data/dailyClearing';
+import {
+  DailyClearingDetailRecord,
+  DailyClearingGenerateRecord,
+  DailyClearingRecord
+} from '../types';
 
 interface DailyClearingPageProps {
   plantName: string;
@@ -11,20 +25,13 @@ interface DailyClearingPageProps {
 export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName, systemDateTime }) => {
   const [varietyFilter, setVarietyFilter] = useState<string>('全部');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [dateRange, setDateRange] = useState<string>('10-15 ~ 10-16');
+  const [dateRange, setDateRange] = useState<string>(DEFAULT_DATE_RANGE);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Execution Details Modal State ("执行明细")
   const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
-  const [selectedRecord, setSelectedRecord] = useState({
-    userNo: '2323121212',
-    name: '青海盐湖化工高载能总厂',
-    clearingPower: '3,421.9 kW',
-    execPower: '1,421.9 kW',
-    rate: '75.09%',
-    price: '2.00~3.12 元/kW/h'
-  });
-  const [selectedContract, setSelectedContract] = useState<string>('YD2024080001');
+  const [selectedRecord, setSelectedRecord] = useState<DailyClearingDetailRecord>(DEFAULT_DETAIL_RECORD);
+  const [selectedContract, setSelectedContract] = useState<string>(CONTRACT_CODES[0]);
   const [treeExpanded, setTreeExpanded] = useState<{ [key: string]: boolean }>({
     longTerm: true,
     monthly: true
@@ -32,28 +39,10 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
 
   // Generation Modal State ("月结算/日清分对账单生成" matching screenshot)
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState<boolean>(false);
-  const [generateRecord, setGenerateRecord] = useState({
-    userNo: '2309209392',
-    name: '电信大数据中心',
-    type: '商业用户',
-    region: '区域1',
-    account: '2399239293929329229',
-    bank: '招商银行XXX分行XX支行',
-    contact: '张伟鹏',
-    phone: '139****8231',
-    energy: '23929.98 kW/h',
-    revenue: '23929.98 元',
-    bonus: '3929.98 元',
-    total: '27929.98 元 (贰万柒仟玖佰贰拾玖元玖角捌分)',
-    period: '2026年10月'
-  });
+  const [generateRecord, setGenerateRecord] = useState<DailyClearingGenerateRecord>(DEFAULT_GENERATE_RECORD);
 
   // Hourly slots for the column chart
-  const hourlySlots = Array.from({ length: 23 }, (_, i) => ({
-    hour: `${i + 1}点`,
-    power: [0, 0, 0, 0, 45, 120, 250, 310, 390, 460, 500, 680, 550, 420, 250, 370, 310, 220, 80, 0, 0, 0, 0][i] || 0,
-    isControl: i >= 13 && i <= 14
-  }));
+  const hourlySlots = HOURLY_POWER_SLOTS;
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -92,24 +81,23 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
   };
 
   // Daily clearing items sorted descending by recent execution time
-  const [clearings, setClearings] = useState([
-    { id: 1, userNo: '2323121212', name: '青海盐湖化工高载能总厂', type: '工业', trades: 3, clearingPower: '2,000.09', execPower: '1,980.67', rate: '99.02%', startTime: '10-16 14:00', endTime: '10-16 15:00', price: '1.23~2.12', revenue: '2,398.09' },
-    { id: 2, userNo: '4323121122', name: '柴达木盆地智慧算力集群', type: '商业', trades: 4, clearingPower: '1,098.13', execPower: '1,098.13', rate: '100%', startTime: '10-16 13:30', endTime: '10-16 14:30', price: '1.98', revenue: '2,398.09' },
-    { id: 3, userNo: '092298382', name: '格尔木畜牧居辛中心', type: '农业', trades: 5, clearingPower: '709.89', execPower: '489.04', rate: '68.88%', startTime: '10-16 13:00', endTime: '10-16 14:00', price: '2.98', revenue: '2,398.09' },
-    { id: 4, userNo: '1209230932', name: '西宁经济开发区大数据中心', type: '科技', trades: 3, clearingPower: '590.98', execPower: '590.98', rate: '100.00%', startTime: '10-16 12:30', endTime: '10-16 13:30', price: '1.23~4.14', revenue: '2,398.09' },
-    { id: 5, userNo: '2323121213', name: '青海绿能高载能车间', type: '工业', trades: 3, clearingPower: '280.12', execPower: '210.12', rate: '75.00%', startTime: '10-16 11:45', endTime: '10-16 12:45', price: '3.00~3.56', revenue: '2,398.09' },
-    { id: 6, userNo: '4323121125', name: '青海云计算枢纽节点', type: '商业', trades: 2, clearingPower: '980.45', execPower: '980.45', rate: '100.00%', startTime: '10-16 11:00', endTime: '10-16 12:00', price: '1.23~2.12', revenue: '2,398.09' },
-    { id: 7, userNo: '092298389', name: '共和县光伏配套农业基地', type: '农业', trades: 1, clearingPower: '2,000.09', execPower: '1,980.67', rate: '99.02%', startTime: '10-16 10:30', endTime: '10-16 11:30', price: '1.23~2.12', revenue: '2,398.09' },
-    { id: 8, userNo: '1209230944', name: '青海省智能算力中心', type: '科技', trades: 2, clearingPower: '1,098.13', execPower: '1,098.13', rate: '100%', startTime: '10-16 10:00', endTime: '10-16 11:00', price: '1.98', revenue: '2,398.09' },
-    { id: 9, userNo: '23231219', name: '茫崖市特种冶炼厂', type: '工业', trades: 3, clearingPower: '709.89', execPower: '489.04', rate: '68.88%', startTime: '10-16 09:15', endTime: '10-16 10:15', price: '2.98', revenue: '2,398.09' },
-    { id: 10, userNo: '4323121133', name: '德令哈储能产业园', type: '商业', trades: 4, clearingPower: '590.98', execPower: '598.98', rate: '100.00%', startTime: '10-16 08:30', endTime: '10-16 09:30', price: '1.23~4.14', revenue: '2,398.09' },
-  ]);
+  const [clearings, setClearings] = useState<DailyClearingRecord[]>(DAILY_CLEARING_RECORDS);
 
   const filteredClearings = clearings.filter(c => {
     if (varietyFilter !== '全部' && c.type !== varietyFilter) return false;
     if (searchQuery && !c.userNo.toLowerCase().includes(searchQuery.toLowerCase()) && !c.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
     return true;
   });
+
+  // 筛选合计：随交易品种与搜索条件实时汇总
+  const filteredTotals = filteredClearings.reduce(
+    (acc, c) => ({
+      clearing: acc.clearing + parseFloat(c.clearingPower.replace(/,/g, '')),
+      exec: acc.exec + parseFloat(c.execPower.replace(/,/g, '')),
+      revenue: acc.revenue + parseFloat(c.revenue.replace(/,/g, '')),
+    }),
+    { clearing: 0, exec: 0, revenue: 0 }
+  );
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -195,7 +183,7 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
 
         <div className="flex items-center gap-2">
           <button 
-            onClick={() => { setVarietyFilter('全部'); setSearchQuery(''); setDateRange('10-15 ~ 10-16'); }}
+            onClick={() => { setVarietyFilter('全部'); setSearchQuery(''); setDateRange(DEFAULT_DATE_RANGE); }}
             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs cursor-pointer transition-colors"
           >
             重置
@@ -286,6 +274,14 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
             </tbody>
           </table>
         </div>
+
+        {/* 筛选合计：总出清量 / 总执行量 / 总交易收益随筛选实时汇总 */}
+        <div className="flex flex-wrap items-center gap-6 border-t border-slate-800 pt-4 text-[11px] font-mono text-slate-300">
+          <span className="text-slate-400 font-sans font-medium">筛选合计</span>
+          <span>总出清量: <strong className="text-slate-100">{filteredTotals.clearing.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kW</strong></span>
+          <span>总执行量: <strong className="text-amber-300">{filteredTotals.exec.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kW</strong></span>
+          <span>总交易收益: <strong className="text-emerald-300">{filteredTotals.revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元</strong></span>
+        </div>
       </div>
 
       {/* "执行明细" Modal */}
@@ -337,7 +333,7 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
                       </button>
                       {treeExpanded.monthly && (
                         <div className="pl-4 space-y-1 border-l border-slate-800 ml-1.5 my-1 text-[11px]">
-                          {['YD2024080001', 'YD2024070001', 'YD2024060001'].map(code => (
+                          {CONTRACT_CODES.map(code => (
                             <button
                               key={code}
                               onClick={() => setSelectedContract(code)}
@@ -509,13 +505,7 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
-                      {[
-                        { type: '中长期', code: 'ZCQ2024070001', date: '10-16', energy: '322.98', price: '2.12', fee: '623.09' },
-                        { type: '日前', code: 'RQ202408280001', date: '10-15', energy: '322.98', price: '2.12', fee: '623.09' },
-                        { type: '日内', code: 'RN202408280001', date: '10-14', energy: '322.98', price: '2.12', fee: '623.09' },
-                        { type: '月度', code: 'YD2024080001', date: '10-13', energy: '322.98', price: '2.12', fee: '623.09' },
-                        { type: '中长期', code: 'ZCQ2024070002', date: '10-12', energy: '322.98', price: '2.12', fee: '623.09' },
-                      ].map((row, rIdx) => (
+                      {GENERATE_TRADE_ROWS.map((row, rIdx) => (
                         <tr key={rIdx} className="hover:bg-slate-800/50 transition-colors">
                           <td className="p-2.5 border-r border-slate-800 text-cyan-300 font-medium">{row.type}</td>
                           <td className="p-2.5 border-r border-slate-800 font-mono text-slate-300">{row.code}</td>

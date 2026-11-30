@@ -325,3 +325,63 @@ export interface GenerationInverter {
   daily: string;
   total: string;
 }
+
+/** 日清分结算页清分记录，按近期执行时间降序排列 */
+export interface DailyClearingRecord {
+  id: number;
+  userNo: string;
+  name: string;
+  type: string;
+  trades: number;
+  clearingPower: string;
+  execPower: string;
+  rate: string;
+  startTime: string;
+  endTime: string;
+  price: string;
+  revenue: string;
+}
+
+/** 日清分结算页执行明细弹窗默认记录 */
+export interface DailyClearingDetailRecord {
+  userNo: string;
+  name: string;
+  clearingPower: string;
+  execPower: string;
+  rate: string;
+  price: string;
+}
+
+/** 日清分结算页对账单生成弹窗默认记录 */
+export interface DailyClearingGenerateRecord {
+  userNo: string;
+  name: string;
+  type: string;
+  region: string;
+  account: string;
+  bank: string;
+  contact: string;
+  phone: string;
+  energy: string;
+  revenue: string;
+  bonus: string;
+  total: string;
+  period: string;
+}
+
+/** 日清分结算页逐小时出清功率柱 */
+export interface HourlyPowerSlot {
+  hour: string;
+  power: number;
+  isControl: boolean;
+}
+
+/** 日清分结算页对账单交易明细行，按近期执行日期降序排列 */
+export interface DailyClearingTradeRow {
+  type: string;
+  code: string;
+  date: string;
+  energy: string;
+  price: string;
+  fee: string;
+}
