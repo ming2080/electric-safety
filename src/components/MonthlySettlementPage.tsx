@@ -1,7 +1,18 @@
 import React, { useState } from 'react';
-import { 
-  DollarSign, CheckSquare, Search, Filter, RefreshCw, CheckCircle2, FileText, ArrowUpRight, ArrowDownRight, Layers, X, Download 
+import {
+  DollarSign, CheckSquare, Search, Filter, RefreshCw, CheckCircle2, FileText, ArrowUpRight, ArrowDownRight, Layers, X, Download
 } from 'lucide-react';
+import {
+  DEFAULT_BILL_ITEM,
+  DEFAULT_SETTLEMENT_MONTH,
+  MONTHLY_BILL_TRADE_ROWS,
+  MONTHLY_OVERVIEW_CARDS,
+  MONTHLY_SETTLEMENT_RECORDS,
+  SETTLEMENT_MONTH_OPTIONS,
+  filterMonthlySettlements,
+  summarizeMonthlySettlements
+} from '../data/monthlySettlement';
+import type { MonthlySettlementBillItem, MonthlySettlementRecord } from '../types';
 
 interface MonthlySettlementPageProps {
   plantName: string;
@@ -9,7 +20,7 @@ interface MonthlySettlementPageProps {
 }
 
 export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ plantName, systemDateTime }) => {
-  const [settlementMonth, setSettlementMonth] = useState<string>('6月');
+  const [settlementMonth, setSettlementMonth] = useState<string>(DEFAULT_SETTLEMENT_MONTH);
   const [statusFilter, setStatusFilter] = useState<string>('全部');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -17,21 +28,7 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
 
   // Bill Modal State ("月结算对账单" Matching Screenshot)
   const [isBillModalOpen, setIsBillModalOpen] = useState<boolean>(false);
-  const [activeBillItem, setActiveBillItem] = useState({
-    code: '2309209392',
-    name: '青海盐湖化工高载能总厂',
-    type: '工业大用户',
-    region: '区域一',
-    account: '2399239293929329229',
-    bank: '招商银行西宁分行城西支行',
-    contact: '张伟鹏',
-    phone: '139****8231',
-    energy: '23,929.98 kW/h',
-    revenue: '23,929.98 元',
-    bonus: '3,929.98 元',
-    total: '27,929.98 元 (贰万柒仟玖佰贰拾玖元玖角捌分)',
-    period: '2026年10月'
-  });
+  const [activeBillItem, setActiveBillItem] = useState<MonthlySettlementBillItem>(DEFAULT_BILL_ITEM);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -39,18 +36,7 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
   };
 
   // Settlement detail items sorted descending
-  const [settlements, setSettlements] = useState([
-    { id: 1, code: '2323121212', name: '青海盐湖化工高载能总厂', type: '工业', hours: 18, trades: 3, energy: '3,257.12', profit: '2,398.09', bonus: '1,200.09', total: '3,598.18', status: '待生成' },
-    { id: 2, code: '4323121122', name: '柴达木盆地智慧算力集群', type: '商业', hours: 4, trades: 1, energy: '1,122.31', profit: '2,398.09', bonus: '987.09', total: '3,385.18', status: '待生成' },
-    { id: 3, code: '092298382', name: '格尔木畜牧居辛中心', type: '农业', hours: 12, trades: 4, energy: '7,892.09', profit: '2,398.09', bonus: '1,024.58', total: '3,422.67', status: '待确认' },
-    { id: 4, code: '1209230932', name: '西宁经济开发区大数据中心', type: '科技', hours: 10, trades: 6, energy: '1,283.12', profit: '2,398.09', bonus: '456.09', total: '2,854.18', status: '待结算' },
-    { id: 5, code: '2323121213', name: '青海绿能高载能车间', type: '工业', hours: 3, trades: 3, energy: '521.12', profit: '2,398.09', bonus: '1,200.09', total: '3,598.18', status: '已结算' },
-    { id: 6, code: '4323121125', name: '青海云计算枢纽节点', type: '商业', hours: 23, trades: 10, energy: '3,452.42', profit: '2,398.09', bonus: '987.09', total: '3,385.18', status: '待生成' },
-    { id: 7, code: '092298389', name: '共和县光伏配套农业基地', type: '农业', hours: 18, trades: 12, energy: '3,257.12', profit: '2,398.09', bonus: '1,024.58', total: '3,422.67', status: '待结算' },
-    { id: 8, code: '1209230944', name: '青海省智能算力中心', type: '科技', hours: 4, trades: 6, energy: '1,122.31', profit: '2,398.09', bonus: '456.09', total: '2,854.18', status: '待确认' },
-    { id: 9, code: '2323121219', name: '茫崖市特种冶炼厂', type: '工业', hours: 12, trades: 3, energy: '7,892.09', profit: '2,398.09', bonus: '1,200.09', total: '3,598.18', status: '待结算' },
-    { id: 10, code: '4323121133', name: '德令哈储能产业园', type: '商业', hours: 10, trades: 1, energy: '1,283.12', profit: '2,398.09', bonus: '987.09', total: '3,385.18', status: '已结算' },
-  ]);
+  const [settlements, setSettlements] = useState<MonthlySettlementRecord[]>(MONTHLY_SETTLEMENT_RECORDS);
 
   const handleToggleSelectAll = () => {
     if (selectedIds.length === filteredSettlements.length) {
@@ -88,7 +74,7 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
     setSelectedIds([]);
   };
 
-  const handleAction = (item: any, actionType: string) => {
+  const handleAction = (item: MonthlySettlementRecord, actionType: string) => {
     if (actionType === 'generate') {
       setSettlements(settlements.map(s => s.id === item.id ? { ...s, status: '待确认' } : s));
       showToast(`已成功为 [${item.name}] 生成月结对账单`);
@@ -115,11 +101,8 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
     }
   };
 
-  const filteredSettlements = settlements.filter(s => {
-    if (statusFilter !== '全部' && s.status !== statusFilter) return false;
-    if (searchQuery && !s.code.toLowerCase().includes(searchQuery.toLowerCase()) && !s.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    return true;
-  });
+  const filteredSettlements = filterMonthlySettlements(settlements, statusFilter, searchQuery);
+  const filteredSummary = summarizeMonthlySettlements(filteredSettlements);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -174,81 +157,28 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
               onChange={(e) => setSettlementMonth(e.target.value)}
               className="bg-slate-950 border border-slate-800 text-cyan-300 rounded-lg px-3 py-1 text-xs outline-none focus:border-cyan-400 font-mono"
             >
-              <option value="6月">6月</option>
-              <option value="7月">7月</option>
-              <option value="8月">8月</option>
-              <option value="9月">9月</option>
-              <option value="10月">10月</option>
+              {SETTLEMENT_MONTH_OPTIONS.map((month) => (
+                <option key={month} value={month}>{month}</option>
+              ))}
             </select>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当月出清量</div>
-              <div className="text-lg font-bold text-white font-sans tabular-nums">3,234.13 <span className="text-[10px] text-slate-400 font-normal">MW</span></div>
+          {MONTHLY_OVERVIEW_CARDS.map((card) => (
+            <div key={card.label} className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between">
+              <div>
+                <div className="text-slate-400 text-[11px] mb-1">{card.label}</div>
+                <div className={`text-lg font-bold font-sans tabular-nums ${card.valueClass}`}>{card.value} <span className="text-[10px] text-slate-400 font-normal">{card.unit}</span></div>
+              </div>
+              <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
+                <span className={card.changeDirection === 'up' ? 'text-emerald-400 flex items-center' : 'text-rose-400 flex items-center'}>
+                  {card.changeDirection === 'up' ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />} {card.changeText}
+                </span>
+                <span className={`font-bold px-1.5 py-0.5 rounded ${card.tagClass}`}>{card.tag}</span>
+              </div>
             </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-rose-400 flex items-center"><ArrowDownRight className="w-3 h-3" /> 较上月 1.23%</span>
-              <span className="text-cyan-400 font-bold bg-cyan-950 px-1.5 py-0.5 rounded">出清负荷</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当月交易合同</div>
-              <div className="text-lg font-bold text-white font-sans tabular-nums">45 <span className="text-[10px] text-slate-400 font-normal">个</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-rose-400 flex items-center"><ArrowDownRight className="w-3 h-3" /> 较上月 1.23%</span>
-              <span className="text-amber-400 font-bold bg-amber-950 px-1.5 py-0.5 rounded">交易合同</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当月参与交易用户</div>
-              <div className="text-lg font-bold text-white font-sans tabular-nums">32 <span className="text-[10px] text-slate-400 font-normal">户</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-rose-400 flex items-center"><ArrowDownRight className="w-3 h-3" /> 较上月 1.23%</span>
-              <span className="text-emerald-400 font-bold bg-emerald-950 px-1.5 py-0.5 rounded">交易用户</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当月执行电量</div>
-              <div className="text-lg font-bold text-cyan-300 font-sans tabular-nums">34,823.09 <span className="text-[10px] text-slate-400 font-normal">kW/h</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 flex items-center"><ArrowUpRight className="w-3 h-3" /> 较上月 33.52%</span>
-              <span className="text-indigo-400 font-bold bg-indigo-950 px-1.5 py-0.5 rounded">执行电量</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当月执行均价</div>
-              <div className="text-lg font-bold text-amber-300 font-sans tabular-nums">2.98 <span className="text-[10px] text-slate-400 font-normal">元/kW/h</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 flex items-center"><ArrowUpRight className="w-3 h-3" /> 较上月 33.52%</span>
-              <span className="text-purple-400 font-bold bg-purple-950 px-1.5 py-0.5 rounded">执行均价</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800/80 flex flex-col justify-between">
-            <div>
-              <div className="text-slate-400 text-[11px] mb-1">当月结算费用</div>
-              <div className="text-lg font-bold text-emerald-300 font-sans tabular-nums">32,323.14 <span className="text-[10px] text-slate-400 font-normal">元</span></div>
-            </div>
-            <div className="mt-3 pt-2 border-t border-slate-900 flex items-center justify-between text-[10px]">
-              <span className="text-emerald-400 flex items-center"><ArrowUpRight className="w-3 h-3" /> 较上月 43.52%</span>
-              <span className="text-rose-400 font-bold bg-rose-950 px-1.5 py-0.5 rounded">结算费用</span>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -415,6 +345,14 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
             </tbody>
           </table>
         </div>
+
+        <div className="bg-slate-950 px-4 py-3 rounded-xl border border-slate-800/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px]">
+          <span className="text-slate-400">筛选合计（{filteredSummary.count} 条）</span>
+          <span className="text-slate-300">调控电量 <span className="text-amber-300 font-bold font-mono">{filteredSummary.energy}</span> kW/h</span>
+          <span className="text-slate-300">调控收益 <span className="text-slate-100 font-bold font-mono">{filteredSummary.profit}</span> 元</span>
+          <span className="text-slate-300">奖励收益 <span className="text-emerald-300 font-bold font-mono">{filteredSummary.bonus}</span> 元</span>
+          <span className="text-slate-300">总收益 <span className="text-cyan-300 font-bold font-mono">{filteredSummary.total}</span> 元</span>
+        </div>
       </div>
 
       {/* "月结算对账单" Modal (Matching Screenshot) */}
@@ -523,13 +461,7 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60 bg-slate-950/60">
-                      {[
-                        { type: '中长期', code: 'ZCQ20261016001', date: '10-16', energy: '322.98', price: '2.12', cost: '623.09' },
-                        { type: '日前', code: 'RQ20261016002', date: '10-16', energy: '322.98', price: '2.12', cost: '623.09' },
-                        { type: '日内', code: 'RN20261016003', date: '10-16', energy: '322.98', price: '2.12', cost: '623.09' },
-                        { type: '月度', code: 'YD20261016004', date: '10-16', energy: '322.98', price: '2.12', cost: '623.09' },
-                        { type: '中长期', code: 'ZCQ20261016005', date: '10-16', energy: '322.98', price: '2.12', cost: '623.09' },
-                      ].map((row, idx) => (
+                      {MONTHLY_BILL_TRADE_ROWS.map((row, idx) => (
                         <tr key={idx} className="hover:bg-slate-800/40 transition-colors">
                           <td className="p-2.5 border-r border-slate-800 text-cyan-300">{row.type}</td>
                           <td className="p-2.5 border-r border-slate-800 font-mono text-slate-300">{row.code}</td>

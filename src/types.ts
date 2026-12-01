@@ -385,3 +385,60 @@ export interface DailyClearingTradeRow {
   price: string;
   fee: string;
 }
+
+/** 月度结算页账单状态 */
+export type MonthlySettlementStatus = '待生成' | '待确认' | '待结算' | '已结算';
+
+/** 月度结算页结算明细记录，按近期记录降序排列 */
+export interface MonthlySettlementRecord {
+  id: number;
+  code: string;
+  name: string;
+  type: string;
+  hours: number;
+  trades: number;
+  energy: string;
+  profit: string;
+  bonus: string;
+  total: string;
+  status: MonthlySettlementStatus;
+}
+
+/** 月度结算页账单结算概况卡片 */
+export interface MonthlySettlementOverviewCard {
+  label: string;
+  value: string;
+  unit: string;
+  changeText: string;
+  changeDirection: 'up' | 'down';
+  tag: string;
+  tagClass: string;
+  valueClass: string;
+}
+
+/** 月度结算页月结算对账单弹窗记录 */
+export interface MonthlySettlementBillItem {
+  code: string;
+  name: string;
+  type: string;
+  region: string;
+  account: string;
+  bank: string;
+  contact: string;
+  phone: string;
+  energy: string;
+  revenue: string;
+  bonus: string;
+  total: string;
+  period: string;
+}
+
+/** 月度结算页对账单交易明细行，按近期执行日期降序排列 */
+export interface MonthlySettlementTradeRow {
+  type: string;
+  code: string;
+  date: string;
+  energy: string;
+  price: string;
+  cost: string;
+}
