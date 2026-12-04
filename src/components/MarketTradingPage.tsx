@@ -2,6 +2,18 @@ import React, { useState } from 'react';
 import { 
   TrendingUp, Send, CheckCircle2, RefreshCw, BarChart3, Filter, Search, DollarSign, Activity, Layers, X, FileText 
 } from 'lucide-react';
+import {
+  buildMarketDeclareGrid,
+  getMarketUserSlots,
+  MARKET_CLEARINGS,
+  MARKET_COMPLIANCE_RATE,
+  MARKET_DECLARE_DATES,
+  MARKET_DECLARE_TIME_SLOTS,
+  MARKET_DECLARE_USERS,
+  MARKET_DEMANDS,
+  summarizeMarketClearingTotal
+} from '../data/marketTrading';
+import type { MarketDeclareCell } from '../types';
 
 interface MarketTradingPageProps {
   plantName: string;
@@ -27,52 +39,17 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
   const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
   const [selectedUserIndex, setSelectedUserIndex] = useState<number>(0);
 
-  const usersList = [
-    { name: '青海盐湖化工高载能总厂', totalDeclare: '654.80 kW', price: '10.50 元', time: '2026-10-16 10:30' },
-    { name: '西宁经济开发区大数据中心', totalDeclare: '520.40 kW', price: '9.80 元', time: '2026-10-16 10:15' },
-    { name: '格尔木光储一体化新能源基站', totalDeclare: '480.20 kW', price: '10.20 元', time: '2026-10-16 09:50' },
-    { name: '柴达木盆地智慧算力集群', totalDeclare: '710.00 kW', price: '9.90 元', time: '2026-10-16 09:30' },
-    { name: '青海省电网负荷柔性聚合服务中心', totalDeclare: '890.50 kW', price: '10.80 元', time: '2026-10-16 09:00' },
-  ];
+  const usersList = MARKET_DECLARE_USERS;
 
-  const baseTimeSlots = [
-    '00:00', '00:15', '00:30', '00:45', '01:00', '01:15', '01:30', '01:45',
-    '02:00', '02:15', '02:30', '02:45', '03:00', '03:15', '03:30', '03:45',
-    '04:00', '04:15', '04:30', '04:45', '05:00', '05:15', '05:30', '05:45',
-    '06:00', '06:15', '06:30', '06:45', '07:00', '07:15'
-  ];
-
-  const getUserSlots = (userIndex: number) => {
-    const multiplier = [1.0, 0.85, 0.92, 1.15, 1.3][userIndex] || 1.0;
-    const priceBase = [2.32, 2.15, 2.45, 2.20, 2.55][userIndex] || 2.32;
-    return baseTimeSlots.map((time, idx) => {
-      const wave = Math.sin((idx / baseTimeSlots.length) * Math.PI * 2) * 18;
-      const power = Math.max(10, (48 + wave) * multiplier).toFixed(2);
-      const price = (priceBase + (idx % 3) * 0.05).toFixed(2);
-      return { time, power, price };
-    });
-  };
-
-  const currentDetailSlots = getUserSlots(selectedUserIndex);
+  const currentDetailSlots = getMarketUserSlots(selectedUserIndex);
   const currentUser = usersList[selectedUserIndex];
 
   // Time intervals for declaration grid (00:00 to 01:30)
-  const timeSlots = ['00:00', '00:15', '00:30', '00:45', '01:00', '01:15', '01:30'];
-  const dates = ['10-11', '10-12', '10-13', '10-14', '10-15', '10-16', '10-17', '10-18', '10-19', '10-20', '10-21'];
+  const timeSlots = MARKET_DECLARE_TIME_SLOTS;
+  const dates = MARKET_DECLARE_DATES;
 
   // Initialize declareGrid with uniquely varied data per cell instead of identical repeating values
-  const [declareGrid, setDeclareGrid] = useState<{ [key: string]: { declarePower: string; declarePrice: string } }>(() => {
-    const initial: { [key: string]: { declarePower: string; declarePrice: string } } = {};
-    dates.forEach((d, dIdx) => {
-      timeSlots.forEach((t, tIdx) => {
-        const seed = (dIdx + 1) * (tIdx + 1);
-        const powerVal = (120 + (seed % 45) + (tIdx * 0.6)).toFixed(2);
-        const priceVal = (370 + (seed % 35) + (dIdx * 0.4)).toFixed(2);
-        initial[`${d}-${t}`] = { declarePower: powerVal, declarePrice: priceVal };
-      });
-    });
-    return initial;
-  });
+  const [declareGrid, setDeclareGrid] = useState<{ [key: string]: MarketDeclareCell }>(() => buildMarketDeclareGrid('initial'));
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -103,27 +80,16 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
     setIsDetailModalOpen(true);
   };
 
-  const [demands, setDemands] = useState([
-    { id: 'XHSC070001', type: '日前', pushStatus: '已推送', region: '西宁市需求区', totalPower: '342.98 MW', date: '2026-10-16', method: '按量申报', status: '申报中' },
-    { id: 'XHSC070002', type: '多月', pushStatus: '未推送', region: '海西州储能区', totalPower: '680.50 MW', date: '2026-10-18', method: '按量申报', status: '待发布' },
-    { id: 'XHSC070003', type: '年度', pushStatus: '未推送', region: '全省网架区', totalPower: '1,450.20 MW', date: '2026-12-31', method: '比例申报', status: '草稿' },
-    { id: 'XHSC070004', type: '日内', pushStatus: '已推送', region: '海东市负荷区', totalPower: '210.40 MW', date: '2026-10-16', method: '按量申报', status: '撮合中' },
-    { id: 'XHSC070005', type: '日前', pushStatus: '已推送', region: '海南州光伏区', totalPower: '512.60 MW', date: '2026-10-17', method: '按量申报', status: '申报中' },
-    { id: 'XHSC070006', type: '多月', pushStatus: '未推送', region: '玉树州清洁区', totalPower: '180.00 MW', date: '2026-11-01', method: '阶梯申报', status: '待发布' },
-  ]);
+  const [demands, setDemands] = useState(MARKET_DEMANDS);
 
-  const [clearings, setClearings] = useState([
-    { id: 'XHSC070001', type: '日前', execStatus: '待执行', subject: '用户申报', region: '西宁市需求区', clearingPower: '342.98 MW', declarePower: '432.12 MW', rate: '90.12%' },
-    { id: 'XHSC070002', type: '日内', execStatus: '已执行', subject: '用户申报', region: '海东市负荷区', clearingPower: '210.40 MW', declarePower: '240.00 MW', rate: '87.65%' },
-    { id: 'XHSC070003', type: '多月', execStatus: '待执行', subject: '厂站申报', region: '海南州光伏区', clearingPower: '512.60 MW', declarePower: '550.00 MW', rate: '93.20%' },
-    { id: 'XHSC070004', type: '年度', execStatus: '已执行', subject: '厂站申报', region: '海西州储能区', clearingPower: '680.50 MW', declarePower: '720.00 MW', rate: '94.50%' },
-    { id: 'XHSC070005', type: '日前', execStatus: '待执行', subject: '用户申报', region: '全省网架区', clearingPower: '1,450.20 MW', declarePower: '1,600.00 MW', rate: '90.64%' },
-  ]);
+  const [clearings, setClearings] = useState(MARKET_CLEARINGS);
 
   const handlePushAll = () => {
     setDemands(demands.map(d => ({ ...d, pushStatus: '已推送' })));
     showToast('已成功将市场发布需求批量推送至用户端');
   };
+
+  const clearingTotal = summarizeMarketClearingTotal(clearings);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -149,7 +115,7 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
               </span>
             </div>
             <p className="text-slate-400 text-xs mt-1">
-              系统时间: {systemDateTime} · 今日市场总出清规模: <span className="text-white font-bold">3,196.68 MW</span> · 申报遵从率: <span className="text-emerald-400 font-bold">91.8%</span>
+              系统时间: {systemDateTime} · 今日市场总出清规模: <span className="text-white font-bold">{clearingTotal} MW</span> · 申报遵从率: <span className="text-emerald-400 font-bold">{MARKET_COMPLIANCE_RATE}</span>
             </p>
           </div>
         </div>
@@ -425,17 +391,7 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
             <div className="bg-slate-950 px-6 py-4 border-t border-slate-800 flex items-center justify-end gap-3 shrink-0">
               <button 
                 onClick={() => {
-                  const initial: { [key: string]: { declarePower: string; declarePrice: string } } = {};
-                  dates.forEach((d, dIdx) => {
-                    timeSlots.forEach((t, tIdx) => {
-                      const seed = (dIdx + 2) * (tIdx + 3);
-                      initial[`${d}-${t}`] = {
-                        declarePower: (125 + (seed % 50)).toFixed(2),
-                        declarePrice: (375 + (seed % 40)).toFixed(2)
-                      };
-                    });
-                  });
-                  setDeclareGrid(initial);
+                  setDeclareGrid(buildMarketDeclareGrid('reset'));
                   showToast('已重新生成中长期申报网格各项数据');
                 }}
                 className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium transition-colors cursor-pointer border border-slate-700"

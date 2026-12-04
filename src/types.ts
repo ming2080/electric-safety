@@ -442,3 +442,51 @@ export interface MonthlySettlementTradeRow {
   price: string;
   cost: string;
 }
+
+/** 市场交易页发布需求状态 */
+export type MarketDemandStatus = '申报中' | '待发布' | '草稿' | '撮合中';
+
+/** 市场交易页市场发布需求 */
+export interface MarketDemand {
+  id: string;
+  type: string;
+  pushStatus: '已推送' | '未推送';
+  region: string;
+  totalPower: string;
+  date: string;
+  method: string;
+  status: MarketDemandStatus;
+}
+
+/** 市场交易页市场出清结果 */
+export interface MarketClearing {
+  id: string;
+  type: string;
+  execStatus: '待执行' | '已执行';
+  subject: string;
+  region: string;
+  clearingPower: string;
+  declarePower: string;
+  rate: string;
+}
+
+/** 市场交易页用户申报明细用户 */
+export interface MarketDeclareUser {
+  name: string;
+  totalDeclare: string;
+  price: string;
+  time: string;
+}
+
+/** 市场交易页用户申报明细时段槽位 */
+export interface MarketDeclareSlot {
+  time: string;
+  power: string;
+  price: string;
+}
+
+/** 市场交易页申报网格单元格 */
+export interface MarketDeclareCell {
+  declarePower: string;
+  declarePrice: string;
+}
