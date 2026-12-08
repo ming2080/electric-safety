@@ -10,6 +10,12 @@ import {
   MOCK_CONSUMPTION_RESOURCES, MOCK_CONSUMPTION_LOAD_ITEMS, MOCK_MARKET_VARIETY_STATS, MOCK_SPOT_MARKET_CARDS, MOCK_LONG_TERM_CARDS, MOCK_MARKET_PUBLICATIONS, MOCK_SETTLEMENT_BILLS, MOCK_SETTLEMENT_DETAILS,
   ConsumptionResourceItem, MarketPublicationItem, MarketSettlementBill, MarketPublishCard, SettlementDetailItem
 } from '../mockData';
+import {
+  DASHBOARD_MARKET_OVERVIEW,
+  DASHBOARD_SETTLEMENT_MONTHS,
+  summarizeMarketOverview,
+  summarizeSettlement
+} from '../data/dashboard';
 import { HazardModal } from './HazardModal';
 import { AiAssistantModal } from './AiAssistantModal';
 import { EnergyMonitoringPage } from './EnergyMonitoringPage';
@@ -159,27 +165,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
     { name: '果洛州', hazards: getRegionalHazards(142), risk: '低风险', status: '正常', x: 68, y: 78 },
   ];
 
-  const marketOverviewData = [
-    { time: '00:00', publish: 439.32, clearing: 239.32, execute: 339.32 },
-    { time: '04:00', publish: 412.50, clearing: 260.10, execute: 350.20 },
-    { time: '08:00', publish: 458.80, clearing: 345.40, execute: 382.90 },
-    { time: '12:00', publish: 472.10, clearing: 395.60, execute: 415.40 },
-    { time: '16:00', publish: 430.40, clearing: 310.00, execute: 365.10 },
-    { time: '20:00', publish: 455.20, clearing: 320.80, execute: 390.60 },
-  ];
+  // 首页市场概况与交易结算数据抽离为数据模块，页内只保留展示逻辑
+  const marketOverviewData = DASHBOARD_MARKET_OVERVIEW;
+  const settlementData = DASHBOARD_SETTLEMENT_MONTHS;
 
-  const settlementData = [
-    { month: '1月', energy: 620.4, fee: 215.2 },
-    { month: '2月', energy: 580.1, fee: 201.8 },
-    { month: '3月', energy: 710.8, fee: 248.5 },
-    { month: '4月', energy: 830.2, fee: 290.4 },
-    { month: '5月', energy: 920.6, fee: 320.1 },
-    { month: '6月', energy: 890.3, fee: 310.7 },
-    { month: '7月', energy: 1050.5, fee: 368.2 },
-    { month: '8月', energy: 1120.9, fee: 390.6 },
-    { month: '9月', energy: 989.1, fee: 345.3 },
-    { month: '10月', energy: 1040.8, fee: 362.5 },
-  ];
+  // 分时曲线与结算汇总数字由数据实时汇总
+  const marketOverviewSummary = summarizeMarketOverview(marketOverviewData);
+  const settlementSummary = summarizeSettlement(settlementData);
 
   const generationResources = [
     { id: 1, code: '0942293992', name: '共和分布式光伏电站#1', capacity: 5145.56, predicted: 987.90, actual: 321.98 },
@@ -1444,6 +1436,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                       </div>
                     </div>
                   )}
+
+                  {/* 分时曲线汇总：发布、出清与执行总量及出清率由分时数据实时汇总 */}
+                  <div className="grid grid-cols-4 gap-2 text-[10px]">
+                    <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800">
+                      <div className="text-slate-400">发布总量</div>
+                      <div className="font-mono font-bold text-rose-400 text-xs mt-0.5">{marketOverviewSummary.totalPublish.toFixed(2)} MW</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800">
+                      <div className="text-slate-400">出清总量</div>
+                      <div className="font-mono font-bold text-cyan-400 text-xs mt-0.5">{marketOverviewSummary.totalClearing.toFixed(2)} MW</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800">
+                      <div className="text-slate-400">执行总量</div>
+                      <div className="font-mono font-bold text-emerald-400 text-xs mt-0.5">{marketOverviewSummary.totalExecute.toFixed(2)} MW</div>
+                    </div>
+                    <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800">
+                      <div className="text-slate-400">出清率</div>
+                      <div className="font-mono font-bold text-amber-400 text-xs mt-0.5">{marketOverviewSummary.clearingRate.toFixed(1)}%</div>
+                    </div>
+                  </div>
                 </div>
 
               </div>
@@ -1672,7 +1684,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                       <span>年度累计总电量</span>
                     </div>
                     <div className="font-mono font-extrabold text-blue-300 text-base mt-1">
-                      {settlementData.reduce((acc, curr) => acc + curr.energy, 0).toFixed(0)} <span className="text-[10px] text-slate-400 font-sans font-normal">MWh</span>
+                      {settlementSummary.totalEnergy.toFixed(0)} <span className="text-[10px] text-slate-400 font-sans font-normal">MWh</span>
                     </div>
                   </div>
                 </div>

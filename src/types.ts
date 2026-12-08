@@ -490,3 +490,18 @@ export interface MarketDeclareCell {
   declarePower: string;
   declarePrice: string;
 }
+
+/** 首页电力市场概况分时曲线点：发布、出清与执行电量，单位 MW */
+export interface DashboardMarketOverviewPoint {
+  time: string;
+  publish: number;
+  clearing: number;
+  execute: number;
+}
+
+/** 首页交易结算概况月度结算：结算电量单位 MWh，结算电费单位万元 */
+export interface DashboardSettlementMonth {
+  month: string;
+  energy: number;
+  fee: number;
+}
