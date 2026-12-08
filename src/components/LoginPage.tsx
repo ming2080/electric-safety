@@ -3,14 +3,21 @@ import {
   User, Lock, Zap, ArrowRight, Sparkles, Cpu, Radio, Eye, EyeOff 
 } from 'lucide-react';
 import { UserRole } from '../types';
+import {
+  DEFAULT_DEMO_ACCOUNT,
+  LOGIN_ERROR_MESSAGE,
+  findDemoAccount,
+  getDemoPasswordHint,
+  getRoleCodesHint,
+} from '../data/loginAccounts';
 
 interface LoginPageProps {
   onLogin: (role: UserRole) => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState(DEFAULT_DEMO_ACCOUNT.username);
+  const [password, setPassword] = useState(DEFAULT_DEMO_ACCOUNT.password);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
@@ -23,11 +30,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
     setTimeout(() => {
       setIsLoading(false);
-      if (username === 'admin' || username === 'supervisor' || username === 'inspector' || username === 'root') {
-        const role: UserRole = username === 'supervisor' ? 'supervisor' : username === 'inspector' ? 'inspector' : 'admin';
-        onLogin(role);
+      const account = findDemoAccount(username);
+      if (account) {
+        onLogin(account.role);
       } else {
-        setError('用户名或密码错误，请检查输入');
+        setError(LOGIN_ERROR_MESSAGE);
       }
     }, 500);
   };
@@ -319,7 +326,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
                 <span>用户账号 (Username)</span>
-                <span className="text-[10px] text-slate-500">支持角色代码: admin / supervisor / inspector</span>
+                <span className="text-[10px] text-slate-500">{getRoleCodesHint()}</span>
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -342,7 +349,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                 <span>登录密码 (Password)</span>
                 <button
                   type="button"
-                  onClick={() => alert('测试演示账号默认密码为: admin123')}
+                  onClick={() => alert(getDemoPasswordHint())}
                   className="text-xs text-cyan-400 hover:underline cursor-pointer"
                 >
                   忘记密码？

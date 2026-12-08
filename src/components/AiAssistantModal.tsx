@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Bot, Sparkles, Send, ShieldAlert, Cpu } from 'lucide-react';
 import { HazardItem } from '../types';
+import { AI_ASSISTANT_CONFIG, AI_QUICK_PROMPTS, buildHazardContext } from '../data/aiAssistant';
 
 interface AiAssistantModalProps {
   hazards: HazardItem[];
@@ -11,7 +12,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
   const [messages, setMessages] = useState<Array<{ sender: 'user' | 'ai'; text: string }>>([
     {
       sender: 'ai',
-      text: '您好！我是电力安全隐患监管平台的 AI 智能专家。我可以帮您分析变电设备缺陷、评估电网过载风险、起草隐患整改通知书或解答电力安全规程（安规）。请问有什么我可以帮您的？'
+      text: AI_ASSISTANT_CONFIG.welcomeMessage
     }
   ]);
   const [input, setInput] = useState('');
@@ -32,7 +33,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: promptText,
-          hazardData: { totalHazards: hazards.length, highRiskCount: hazards.filter(h => h.level === '重大隐患').length, hazards }
+          hazardData: buildHazardContext(hazards)
         })
       });
 
@@ -40,7 +41,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
       if (res.ok) {
         setMessages([...newMessages, { sender: 'ai', text: data.result }]);
       } else {
-        setMessages([...newMessages, { sender: 'ai', text: `AI 分析遇到错误: ${data.error || '未知错误'}。请确保已在 AI Studio Secrets 中配置 GEMINI_API_KEY。` }]);
+        setMessages([...newMessages, { sender: 'ai', text: `AI 分析遇到错误: ${data.error || '未知错误'}。${AI_ASSISTANT_CONFIG.errorHint}` }]);
       }
     } catch (err: any) {
       setMessages([...newMessages, { sender: 'ai', text: `网络请求失败: ${err.message || '无法连接到后端 AI 代理'}。` }]);
@@ -49,12 +50,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
     }
   };
 
-  const quickPrompts = [
-    '评估当前所有重大隐患的综合风险',
-    '生成夏季高温大负荷下变压器防过载预案',
-    '起草一份《输电线路外力破坏隐患整改通知书》',
-    '变电站端子排发热的典型原因与消缺规范'
-  ];
+  const quickPrompts = AI_QUICK_PROMPTS;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
@@ -67,12 +63,12 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
             </div>
             <div>
               <h3 className="font-bold text-base text-white flex items-center gap-2">
-                <span>电力安全 AI 智能诊断专家</span>
+                <span>{AI_ASSISTANT_CONFIG.title}</span>
                 <span className="px-2 py-0.5 rounded-full bg-cyan-950 border border-cyan-500/40 text-[10px] text-cyan-300 font-normal">
-                  Gemini 2.5 Flash
+                  {AI_ASSISTANT_CONFIG.modelName}
                 </span>
               </h3>
-              <p className="text-xs text-slate-400">实时分析电网缺陷、评估事故风险与生成消缺对策</p>
+              <p className="text-xs text-slate-400">{AI_ASSISTANT_CONFIG.subtitle}</p>
             </div>
           </div>
           <button
@@ -117,7 +113,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
                 <Sparkles className="w-4 h-4 animate-spin" />
               </div>
               <div className="px-4 py-3 bg-slate-900/90 border border-slate-700 rounded-2xl text-sm text-slate-400 animate-pulse">
-                AI 正在深度检索电网安规库与隐患数据库进行专业诊断...
+                {AI_ASSISTANT_CONFIG.loadingMessage}
               </div>
             </div>
           )}
@@ -145,7 +141,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder="输入您关于电力安全隐患、设备缺陷或安规的问题..."
+            placeholder={AI_ASSISTANT_CONFIG.inputPlaceholder}
             className="flex-1 px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
           />
           <button

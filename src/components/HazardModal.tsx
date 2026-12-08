@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { X, AlertTriangle, ShieldCheck, Calendar, User, MapPin } from 'lucide-react';
 import { HazardItem, HazardLevel, HazardStatus } from '../types';
+import {
+  DEFAULT_NEW_HAZARD,
+  HAZARD_LEVEL_OPTIONS,
+  HAZARD_STATUS_OPTIONS,
+  VOLTAGE_LEVEL_OPTIONS,
+} from '../data/hazardForm';
 
 interface HazardModalProps {
   hazard?: HazardItem | null;
@@ -10,13 +16,13 @@ interface HazardModalProps {
 
 export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSave }) => {
   const [title, setTitle] = useState(hazard?.title || '');
-  const [station, setStation] = useState(hazard?.station || '500kV 滨海变电站');
-  const [voltageLevel, setVoltageLevel] = useState(hazard?.voltageLevel || '500kV');
-  const [level, setLevel] = useState<HazardLevel>(hazard?.level || '较大隐患');
-  const [status, setStatus] = useState<HazardStatus>(hazard?.status || '待整改');
-  const [deadline, setDeadline] = useState(hazard?.deadline || '2026-10-30');
-  const [responsiblePerson, setResponsiblePerson] = useState(hazard?.responsiblePerson || '张工');
-  const [department, setDepartment] = useState(hazard?.department || '变电运维班');
+  const [station, setStation] = useState(hazard?.station || DEFAULT_NEW_HAZARD.station);
+  const [voltageLevel, setVoltageLevel] = useState(hazard?.voltageLevel || DEFAULT_NEW_HAZARD.voltageLevel);
+  const [level, setLevel] = useState<HazardLevel>(hazard?.level || DEFAULT_NEW_HAZARD.level);
+  const [status, setStatus] = useState<HazardStatus>(hazard?.status || DEFAULT_NEW_HAZARD.status);
+  const [deadline, setDeadline] = useState(hazard?.deadline || DEFAULT_NEW_HAZARD.deadline);
+  const [responsiblePerson, setResponsiblePerson] = useState(hazard?.responsiblePerson || DEFAULT_NEW_HAZARD.responsiblePerson);
+  const [department, setDepartment] = useState(hazard?.department || DEFAULT_NEW_HAZARD.department);
   const [description, setDescription] = useState(hazard?.description || '');
   const [aiSuggestion, setAiSuggestion] = useState(hazard?.aiSuggestion || '');
 
@@ -35,7 +41,7 @@ export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSav
       responsiblePerson,
       department,
       description,
-      aiSuggestion: aiSuggestion || '建议立即开展红外测温与负荷监测，制定专项消缺方案。',
+      aiSuggestion: aiSuggestion || DEFAULT_NEW_HAZARD.aiSuggestion,
       coordinates: hazard?.coordinates || { x: Math.floor(20 + Math.random() * 60), y: Math.floor(20 + Math.random() * 60) }
     };
     onSave(newHazard);
@@ -99,10 +105,9 @@ export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSav
                 onChange={(e) => setVoltageLevel(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
               >
-                <option value="500kV">500kV 超高压</option>
-                <option value="220kV">220kV 高压</option>
-                <option value="110kV">110kV 高压</option>
-                <option value="35kV">35kV 及以下</option>
+                {VOLTAGE_LEVEL_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
               </select>
             </div>
 
@@ -113,9 +118,9 @@ export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSav
                 onChange={(e) => setLevel(e.target.value as HazardLevel)}
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
               >
-                <option value="重大隐患">🔴 重大隐患</option>
-                <option value="较大隐患">🟠 较大隐患</option>
-                <option value="一般隐患">🟡 一般隐患</option>
+                {HAZARD_LEVEL_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
               </select>
             </div>
 
@@ -126,10 +131,9 @@ export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSav
                 onChange={(e) => setStatus(e.target.value as HazardStatus)}
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
               >
-                <option value="待整改">待整改</option>
-                <option value="整改中">整改中</option>
-                <option value="复查验收">复查验收</option>
-                <option value="已闭环">已闭环</option>
+                {HAZARD_STATUS_OPTIONS.map((option) => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
               </select>
             </div>
 
