@@ -505,3 +505,41 @@ export interface DashboardSettlementMonth {
   energy: number;
   fee: number;
 }
+
+/** 首页发电资源明细：装机容量、本月出力预测与实测出力单位均为 mW */
+export interface DashboardGenerationResource {
+  id: number;
+  code: string;
+  name: string;
+  capacity: number;
+  predicted: number;
+  actual: number;
+}
+
+/** 首页区域隐患分布基准：隐患数为所选月份为 5 月时的基准值，风险与坐标为固定展示信息 */
+export interface DashboardRegionBase {
+  name: string;
+  baseHazards: number;
+  risk: '低风险' | '中风险' | '高风险';
+  status: '正常' | '预警' | '严控';
+  x: number;
+  y: number;
+}
+
+/** 首页区域隐患分布：隐患数随所选月份实时推导 */
+export interface DashboardRegion {
+  name: string;
+  hazards: number;
+  risk: '低风险' | '中风险' | '高风险';
+  status: '正常' | '预警' | '严控';
+  x: number;
+  y: number;
+}
+
+/** 首页资源明细出力曲线点：val 为相对出力值，展示时按 2.1 折算为 kW */
+export interface DashboardDetailChartPoint {
+  time: string;
+  val: number;
+}
+
+export type DashboardDetailChartMode = 'day' | 'month' | 'year';
