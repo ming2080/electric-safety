@@ -506,6 +506,18 @@ export interface DashboardSettlementMonth {
   fee: number;
 }
 
+/** 首页近期业务记录：出清/结算明细，按时间降序排列；totalYuan 为当单金额数值，用于合计汇总 */
+export interface DashboardBusinessRecord {
+  time: string;
+  code: string;
+  title: string;
+  power: string;
+  price: string;
+  total: string;
+  totalYuan: number;
+  status: '已生效结算' | '已归档';
+}
+
 /** 首页发电资源明细：装机容量、本月出力预测与实测出力单位均为 mW */
 export interface DashboardGenerationResource {
   id: number;

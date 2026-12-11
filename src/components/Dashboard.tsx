@@ -17,6 +17,10 @@ import {
   summarizeSettlement
 } from '../data/dashboard';
 import {
+  DASHBOARD_BUSINESS_RECORDS,
+  summarizeBusinessRecords
+} from '../data/dashboardBusinessRecords';
+import {
   DASHBOARD_GENERATION_RESOURCES,
   buildDynamicRegions,
   getDashboardDetailChartData,
@@ -150,6 +154,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
   // 分时曲线与结算汇总数字由数据实时汇总
   const marketOverviewSummary = summarizeMarketOverview(marketOverviewData);
   const settlementSummary = summarizeSettlement(settlementData);
+
+  // 首页近期业务记录数据抽离为数据模块，合计金额与已生效结算单数由记录实时汇总
+  const businessRecords = DASHBOARD_BUSINESS_RECORDS;
+  const businessRecordsSummary = summarizeBusinessRecords(businessRecords);
 
   // 首页发电资源明细数据抽离为数据模块，合计数字由资源数据实时汇总
   const generationResources = DASHBOARD_GENERATION_RESOURCES;
@@ -1242,13 +1250,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/60">
-                          {[
-                            { time: '2026-10-16 15:00', code: 'REC-20261016-09', title: '日前现货出清/日内调峰', power: '320.0 kW', price: '385.00 元/MWh', total: '123,200.00 元', status: '已生效结算' },
-                            { time: '2026-10-16 11:00', code: 'REC-20261016-04', title: '高峰时段电能消纳', power: '450.0 kW', price: '392.50 元/MWh', total: '176,625.00 元', status: '已生效结算' },
-                            { time: '2026-10-15 18:00', code: 'REC-20261015-88', title: '晚高峰充放电调度', power: '280.0 kW', price: '378.00 元/MWh', total: '105,840.00 元', status: '已归档' },
-                            { time: '2026-10-15 12:00', code: 'REC-20261015-42', title: '辅助服务调峰响应', power: '200.0 kW', price: '415.00 元/MWh', total: '83,000.00 元', status: '已归档' },
-                            { time: '2026-10-14 17:00', code: 'REC-20261014-71', title: '日内现货盘口出清', power: '300.0 kW', price: '382.00 元/MWh', total: '114,600.00 元', status: '已归档' }
-                          ].map((r, i) => (
+                          {businessRecords.map((r, i) => (
                             <tr key={i} className="hover:bg-slate-900/50">
                               <td className="p-2.5 text-amber-300 font-bold">{r.time}</td>
                               <td className="p-2.5 text-slate-300">{r.code}</td>
@@ -1265,6 +1267,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                           ))}
                         </tbody>
                       </table>
+                    </div>
+                    <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
+                      <span>共 {businessRecords.length} 条记录 · 已生效结算 {businessRecordsSummary.settledCount} 单</span>
+                      <span>当单金额合计 <span className="text-emerald-400 font-bold">{businessRecordsSummary.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元</span></span>
                     </div>
                   </div>
                 </div>
