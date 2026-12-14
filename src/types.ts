@@ -555,3 +555,26 @@ export interface DashboardDetailChartPoint {
 }
 
 export type DashboardDetailChartMode = 'day' | 'month' | 'year';
+
+/** 用电资源管理各地市虚拟电厂概况：总数与本月新增数单位均为个 */
+export interface DashboardVppCityOverview {
+  city: string;
+  total: number;
+  newCount: number;
+}
+
+/** 用电资源管理负荷曲线点：adj 为可调负荷/电量，resp 为响应负荷/电量，单位随粒度变化 */
+export interface DashboardConsumptionLoadPoint {
+  label: string;
+  adj: number;
+  resp: number;
+}
+
+export type DashboardConsumptionLoadCurveMode = 'day' | 'month' | 'year';
+
+/** 用电资源管理负荷曲线：unit 为展示单位，maxVal 为纵轴上限 */
+export interface DashboardConsumptionLoadCurve {
+  unit: string;
+  maxVal: number;
+  points: DashboardConsumptionLoadPoint[];
+}

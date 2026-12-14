@@ -27,6 +27,11 @@ import {
   summarizeDetailChart,
   summarizeGenerationResources
 } from '../data/dashboardResources';
+import {
+  DASHBOARD_VPP_CITY_OVERVIEW,
+  getConsumptionLoadCurve,
+  summarizeVppCityOverview
+} from '../data/dashboardConsumption';
 import { HazardModal } from './HazardModal';
 import { AiAssistantModal } from './AiAssistantModal';
 import { EnergyMonitoringPage } from './EnergyMonitoringPage';
@@ -162,6 +167,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
   // 首页发电资源明细数据抽离为数据模块，合计数字由资源数据实时汇总
   const generationResources = DASHBOARD_GENERATION_RESOURCES;
   const generationSummary = summarizeGenerationResources(generationResources);
+
+  // 用电资源管理各地市虚拟电厂概况数据抽离为数据模块，全省合计与条形比例基准由数据实时汇总
+  const vppCityOverview = DASHBOARD_VPP_CITY_OVERVIEW;
+  const vppCitySummary = summarizeVppCityOverview(vppCityOverview);
 
   const marketBiddingRecords = [
     { subject: '海南州光伏联盟', type: '日内现货', bidQty: 12500, bidPrice: 382.00, clearQty: 11800, clearPrice: 380.50, status: '已完全成交', period: '10:00 - 12:00' },
@@ -2117,22 +2126,15 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs flex-1">
-                      {[
-                        { city: '西宁市', total: 30, newCount: 3 },
-                        { city: '海东市', total: 40, newCount: 3 },
-                        { city: '海西州', total: 50, newCount: 10 },
-                        { city: '海南州', total: 32, newCount: 5 },
-                        { city: '果洛州', total: 28, newCount: 2 },
-                        { city: '玉树州', total: 24, newCount: 1 },
-                      ].map((item, idx) => (
+                      {vppCityOverview.map((item, idx) => (
                         <div key={idx} className="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
                           <span className="text-slate-300 font-bold text-[11px] w-12">{item.city}</span>
                           <div className="flex-1 mx-2 space-y-1">
                             <div className="h-1.5 bg-cyan-500/20 rounded-full overflow-hidden">
-                              <div className="bg-cyan-400 h-full rounded-full" style={{ width: `${(item.total / 60) * 100}%` }}></div>
+                              <div className="bg-cyan-400 h-full rounded-full" style={{ width: `${(item.total / vppCitySummary.maxTotal) * 100}%` }}></div>
                             </div>
                             <div className="h-1 bg-amber-500/20 rounded-full overflow-hidden">
-                              <div className="bg-amber-400 h-full rounded-full" style={{ width: `${(item.newCount / 12) * 100}%` }}></div>
+                              <div className="bg-amber-400 h-full rounded-full" style={{ width: `${(item.newCount / vppCitySummary.maxNewCount) * 100}%` }}></div>
                             </div>
                           </div>
                           <div className="text-right text-[10px] font-mono">
@@ -2142,52 +2144,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                         </div>
                       ))}
                     </div>
+
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-slate-400 border-t border-slate-800 pt-2.5">
+                      <span>全省虚拟电厂合计：<strong className="text-cyan-300 font-mono">{vppCitySummary.totalCount} 个</strong></span>
+                      <span>本月新增合计：<strong className="text-amber-400 font-mono">{vppCitySummary.totalNewCount} 个</strong></span>
+                    </div>
                   </div>
 
                   {/* Top Right Card: 用电资源负荷曲线 */}
                   <div className="lg:col-span-8 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3 flex flex-col justify-between">
                     {(() => {
-                      // Get current dataset based on vppCurveMode ('day' | 'month' | 'year')
-                      let items = [
-                        { label: '00:00', adj: 110, resp: 52 },
-                        { label: '02:00', adj: 112, resp: 52 },
-                        { label: '04:00', adj: 128, resp: 64 },
-                        { label: '06:00', adj: 185, resp: 122 },
-                        { label: '08:00', adj: 245, resp: 198 },
-                        { label: '10:00', adj: 285, resp: 235 },
-                        { label: '12:00', adj: 225, resp: 178 },
-                        { label: '14:00', adj: 260, resp: 215 },
-                        { label: '16:00', adj: 218, resp: 175 },
-                        { label: '18:00', adj: 192, resp: 152 },
-                        { label: '20:00', adj: 168, resp: 128 },
-                        { label: '22:00', adj: 145, resp: 110 },
-                      ];
-                      let unit = 'kW';
-                      let maxVal = 320;
-
-                      if (vppCurveMode === 'month') {
-                        unit = 'kWh';
-                        maxVal = 10000;
-                        items = [
-                          { label: '1月', adj: 3200, resp: 1800 },
-                          { label: '2月', adj: 3500, resp: 2100 },
-                          { label: '3月', adj: 4200, resp: 2800 },
-                          { label: '4月', adj: 5100, resp: 3600 },
-                          { label: '5月', adj: 6400, resp: 4800 },
-                          { label: '6月', adj: 7200, resp: 5500 },
-                          { label: '7月', adj: 8800, resp: 6400 },
-                          { label: '8月', adj: 8500, resp: 6200 },
-                          { label: '9月', adj: 7100, resp: 5100 },
-                          { label: '10月', adj: 6800, resp: 4900 },
-                        ];
-                      } else if (vppCurveMode === 'year') {
-                        unit = '万kWh';
-                        maxVal = 150000;
-                        items = [
-                          { label: '2025年', adj: 112000, resp: 82000 },
-                          { label: '2026年', adj: 128000, resp: 96000 },
-                        ];
-                      }
+                      // 用电资源负荷曲线数据抽离为数据模块，按所选粒度取数
+                      const loadCurve = getConsumptionLoadCurve(vppCurveMode);
+                      const items = loadCurve.points;
+                      const unit = loadCurve.unit;
+                      const maxVal = loadCurve.maxVal;
 
                       // Generate SVG path coordinates
                       const svgWidth = 680;
