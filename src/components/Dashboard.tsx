@@ -32,6 +32,13 @@ import {
   getConsumptionLoadCurve,
   summarizeVppCityOverview
 } from '../data/dashboardConsumption';
+import {
+  DASHBOARD_PUBLISH_CARD_LOAD_POINTS,
+  PUBLISH_CARD_PEAK_THRESHOLD,
+  PUBLISH_CARD_VALLEY_THRESHOLD,
+  publishCardDeviationRatio,
+  summarizePublishCardLoadPoints
+} from '../data/dashboardPublishCard';
 import { HazardModal } from './HazardModal';
 import { AiAssistantModal } from './AiAssistantModal';
 import { EnergyMonitoringPage } from './EnergyMonitoringPage';
@@ -4104,36 +4111,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
 
       {/* Selected Publish Card Detail Modal (Matching Prototype Screenshot Frame & Custom New Chart Style) */}
       {selectedPublishCardModal && (() => {
-        const rawPoints = [
-          { time: '2026-10-16 00:00', val: 80.00, bidVal: 78.50, devRatio: '+1.9%' },
-          { time: '2026-10-16 00:15', val: 95.00, bidVal: 94.20, devRatio: '+0.8%' },
-          { time: '2026-10-16 00:30', val: 110.00, bidVal: 108.60, devRatio: '+1.3%' },
-          { time: '2026-10-16 00:45', val: 125.40, bidVal: 124.00, devRatio: '+1.1%' },
-          { time: '2026-10-16 01:00', val: 115.00, bidVal: 113.80, devRatio: '+1.0%' },
-          { time: '2026-10-16 01:15', val: 92.00, bidVal: 91.10, devRatio: '+0.9%' },
-          { time: '2026-10-16 01:30', val: 78.00, bidVal: 77.20, devRatio: '+1.0%' },
-          { time: '2026-10-16 01:45', val: 88.00, bidVal: 87.00, devRatio: '+1.1%' },
-          { time: '2026-10-16 02:00', val: 112.00, bidVal: 110.50, devRatio: '+1.3%' },
-          { time: '2026-10-16 02:15', val: 135.12, bidVal: 133.80, devRatio: '+0.9%' }, // Peak
-          { time: '2026-10-16 02:30', val: 118.00, bidVal: 116.50, devRatio: '+1.2%' },
-          { time: '2026-10-16 02:45', val: 82.00, bidVal: 81.00, devRatio: '+1.2%' },
-          { time: '2026-10-16 03:00', val: 58.20, bidVal: 57.50, devRatio: '+1.2%' },
-          { time: '2026-10-16 03:15', val: 75.00, bidVal: 74.10, devRatio: '+1.2%' },
-          { time: '2026-10-16 03:30', val: 105.00, bidVal: 103.80, devRatio: '+1.1%' },
-          { time: '2026-10-16 03:45', val: 122.00, bidVal: 120.50, devRatio: '+1.2%' },
-          { time: '2026-10-16 04:00', val: 118.50, bidVal: 117.00, devRatio: '+1.3%' },
-          { time: '2026-10-16 04:15', val: 95.00, bidVal: 93.80, devRatio: '+1.2%' },
-          { time: '2026-10-16 04:30', val: 82.00, bidVal: 81.20, devRatio: '+1.0%' },
-          { time: '2026-10-16 04:45', val: 78.00, bidVal: 77.00, devRatio: '+1.3%' },
-          { time: '2026-10-16 05:00', val: 92.00, bidVal: 90.80, devRatio: '+1.3%' },
-          { time: '2026-10-16 05:15', val: 108.00, bidVal: 106.50, devRatio: '+1.4%' },
-          { time: '2026-10-16 05:30', val: 106.00, bidVal: 104.80, devRatio: '+1.1%' },
-          { time: '2026-10-16 05:45', val: 101.00, bidVal: 99.80, devRatio: '+1.2%' },
-          { time: '2026-10-16 06:30', val: 96.00, bidVal: 95.10, devRatio: '+0.9%' }
-        ];
-
-        // Strict Descending Order by 需求负荷 (mW)
-        const sortedPoints = [...rawPoints].sort((a, b) => b.val - a.val);
+        // 发布卡负荷需求明细抽离为数据模块，峰值与柱图纵轴上限由明细实时推导
+        const rawPoints = DASHBOARD_PUBLISH_CARD_LOAD_POINTS;
+        const loadSummary = summarizePublishCardLoadPoints(rawPoints);
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-fadeIn">
@@ -4161,7 +4141,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                   <div>发布总量: <strong className="text-cyan-400 font-bold">{selectedPublishCardModal.totalVolume.toFixed(2)} mW</strong></div>
                   <div>市场品种: <strong className="text-cyan-400 font-bold">{selectedPublishCardModal.typeTag}</strong></div>
                   <div>申报方式: <strong className="text-amber-300 font-bold">{selectedPublishCardModal.bidMethod}</strong></div>
-                  <div>交易日期: <strong className="text-cyan-400 font-bold">2026-10-16</strong></div>
+                  <div>交易日期: <strong className="text-cyan-400 font-bold">{rawPoints[0].time.slice(0, 10)}</strong></div>
                 </div>
               </div>
 
@@ -4170,23 +4150,23 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                 <div className="flex justify-between items-center text-xs text-slate-400 font-mono">
                   <div className="flex items-center gap-4">
                     <span>(单位: mW)</span>
-                    <span className="flex items-center gap-1 text-[11px]"><span className="w-2.5 h-2.5 rounded bg-amber-400"></span>高峰负荷 (&ge;115mW)</span>
+                    <span className="flex items-center gap-1 text-[11px]"><span className="w-2.5 h-2.5 rounded bg-amber-400"></span>高峰负荷 (&ge;{PUBLISH_CARD_PEAK_THRESHOLD}mW) · {loadSummary.peakCount} 个时段</span>
                     <span className="flex items-center gap-1 text-[11px]"><span className="w-2.5 h-2.5 rounded bg-cyan-400"></span>平段负荷</span>
-                    <span className="flex items-center gap-1 text-[11px]"><span className="w-2.5 h-2.5 rounded bg-emerald-400"></span>低谷负荷 (&le;75mW)</span>
+                    <span className="flex items-center gap-1 text-[11px]"><span className="w-2.5 h-2.5 rounded bg-emerald-400"></span>低谷负荷 (&le;{PUBLISH_CARD_VALLEY_THRESHOLD}mW) · {loadSummary.valleyCount} 个时段</span>
                   </div>
                   <span className="text-amber-400 font-bold flex items-center gap-1.5 bg-amber-950/80 px-2.5 py-1 rounded-lg border border-amber-500/40">
                     <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                    实时负荷峰值: 135.12 mW (2026-10-16 02:15)
+                    实时负荷峰值: {loadSummary.peakPoint.val.toFixed(2)} mW ({loadSummary.peakPoint.time})
                   </span>
                 </div>
 
                 {/* New Style Chart Container: Segmented Step-Histogram with Floating Peak Badges */}
                 <div className="relative w-full h-60 pt-4 px-2 border-b border-slate-800 flex items-end justify-between gap-1.5 bg-slate-950/60 rounded-xl">
                   {rawPoints.map((pt, i) => {
-                    const isPeak = pt.val >= 115;
-                    const isValley = pt.val <= 75;
-                    const isMax = pt.val === 135.12;
-                    const barHeightPercent = Math.min(100, Math.max(12, (pt.val / 140) * 100));
+                    const isPeak = pt.val >= PUBLISH_CARD_PEAK_THRESHOLD;
+                    const isValley = pt.val <= PUBLISH_CARD_VALLEY_THRESHOLD;
+                    const isMax = pt === loadSummary.peakPoint;
+                    const barHeightPercent = Math.min(100, Math.max(12, (pt.val / loadSummary.chartMax) * 100));
 
                     return (
                       <div key={i} className="flex-1 flex flex-col items-center justify-end h-full group relative z-10">
@@ -4195,12 +4175,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                           <div>{pt.time}</div>
                           <div>需求: <strong className="text-white">{pt.val.toFixed(2)} mW</strong></div>
                           <div>出清: <strong className="text-amber-300">{pt.bidVal.toFixed(2)} mW</strong></div>
+                          <div>偏差: <strong className="text-emerald-300">{publishCardDeviationRatio(pt)}</strong></div>
                         </div>
 
                         {/* Peak Badge for Max Value */}
                         {isMax && (
                           <div className="absolute -top-7 bg-amber-500 text-slate-950 font-mono font-extrabold text-[9px] px-1.5 py-0.5 rounded shadow-lg border border-white animate-bounce whitespace-nowrap z-20">
-                            峰值 135.12
+                            峰值 {pt.val.toFixed(2)}
                           </div>
                         )}
 

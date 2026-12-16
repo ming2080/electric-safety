@@ -578,3 +578,10 @@ export interface DashboardConsumptionLoadCurve {
   maxVal: number;
   points: DashboardConsumptionLoadPoint[];
 }
+
+/** 发布卡详情弹窗负荷需求明细点：val 为需求负荷、bidVal 为出清负荷，单位均为 mW */
+export interface DashboardPublishCardLoadPoint {
+  time: string;
+  val: number;
+  bidVal: number;
+}
