@@ -3,7 +3,7 @@ import {
   FileText, CheckSquare, Search, Filter, RefreshCw, CheckCircle2, AlertTriangle, ShieldAlert, X, Wrench, ShieldCheck 
 } from 'lucide-react';
 import { WorkOrder } from '../types';
-import { INITIAL_WORK_ORDERS, summarizeWorkOrders, filterWorkOrders } from '../data/workOrders';
+import { INITIAL_WORK_ORDERS, summarizeWorkOrders, filterWorkOrders, getWorkOrderFilterOptions } from '../data/workOrders';
 
 interface WorkOrderPageProps {
   plantName: string;
@@ -14,6 +14,7 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
   const [levelFilter, setLevelFilter] = useState<string>('全部');
   const [regionFilter, setRegionFilter] = useState<string>('全部');
   const [statusFilter, setStatusFilter] = useState<string>('全部');
+  const [alarmTypeFilter, setAlarmTypeFilter] = useState<string>('全部');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -102,10 +103,12 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
   };
 
   const summary = summarizeWorkOrders(workOrders);
+  const filterOptions = getWorkOrderFilterOptions(workOrders);
   const filteredOrders = filterWorkOrders(workOrders, {
     level: levelFilter,
     region: regionFilter,
     status: statusFilter,
+    alarmType: alarmTypeFilter,
     query: searchQuery,
   });
 
@@ -166,9 +169,7 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
             className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
           >
             <option value="全部">全部</option>
-            <option value="紧急">紧急</option>
-            <option value="严重">严重</option>
-            <option value="一般">一般</option>
+            {filterOptions.levels.map(level => <option key={level} value={level}>{level}</option>)}
           </select>
         </div>
 
@@ -180,13 +181,7 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
             className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
           >
             <option value="全部">全部</option>
-            <option value="区域一">区域一</option>
-            <option value="区域二">区域二</option>
-            <option value="区域三">区域三</option>
-            <option value="区域四">区域四</option>
-            <option value="区域五">区域五</option>
-            <option value="区域六">区域六</option>
-            <option value="区域七">区域七</option>
+            {filterOptions.regions.map(region => <option key={region} value={region}>{region}</option>)}
           </select>
         </div>
 
@@ -198,8 +193,19 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
             className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
           >
             <option value="全部">全部</option>
-            <option value="待处理">待处理</option>
-            <option value="已归档">已归档</option>
+            {filterOptions.statuses.map(status => <option key={status} value={status}>{status}</option>)}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-slate-400 text-xs">告警类型:</span>
+          <select
+            value={alarmTypeFilter}
+            onChange={(e) => setAlarmTypeFilter(e.target.value)}
+            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
+          >
+            <option value="全部">全部</option>
+            {filterOptions.alarmTypes.map(type => <option key={type} value={type}>{type}</option>)}
           </select>
         </div>
 
@@ -208,7 +214,7 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
             <input 
               type="text"
-              placeholder="输入编号或设备名称搜索..."
+              placeholder="输入编号、设备名称、归属或告警类型搜索..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 text-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs outline-none focus:border-cyan-400 font-mono"
@@ -218,7 +224,7 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
 
         <div className="flex items-center gap-2">
           <button 
-            onClick={() => { setLevelFilter('全部'); setRegionFilter('全部'); setStatusFilter('全部'); setSearchQuery(''); setSelectedIds([]); }}
+            onClick={() => { setLevelFilter('全部'); setRegionFilter('全部'); setStatusFilter('全部'); setAlarmTypeFilter('全部'); setSearchQuery(''); setSelectedIds([]); }}
             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs cursor-pointer transition-colors"
           >
             重置

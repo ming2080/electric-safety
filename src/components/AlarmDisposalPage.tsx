@@ -10,6 +10,8 @@ import {
   ALARM_TYPE_TOTAL,
   DISPOSAL_ALARMS,
   REGIONAL_ALARM_BARS,
+  filterAlarms,
+  getAlarmFilterOptions,
   summarizeAlarmDisposal
 } from '../data/alarmDisposal';
 import { DisposalAlarm } from '../types';
@@ -24,6 +26,7 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
   const [alarmLevelFilter, setAlarmLevelFilter] = useState<string>('全部');
   const [disposalStatusFilter, setDisposalStatusFilter] = useState<string>('全部');
   const [regionFilter, setRegionFilter] = useState<string>('全部');
+  const [alarmTypeFilter, setAlarmTypeFilter] = useState<string>('全部');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -43,13 +46,14 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
     showToast(`已成功为设备 [${name}] 生成告警处置工单，状态已更新为已处置`);
   };
 
-  const filteredAlarms = alarms.filter(a => {
-    if (deviceTypeFilter !== '全部' && a.type !== deviceTypeFilter) return false;
-    if (alarmLevelFilter !== '全部' && a.level !== alarmLevelFilter) return false;
-    if (disposalStatusFilter !== '全部' && a.status !== disposalStatusFilter) return false;
-    if (regionFilter !== '全部' && a.region !== regionFilter) return false;
-    if (searchQuery && !a.code.toLowerCase().includes(searchQuery.toLowerCase()) && !a.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    return true;
+  const filterOptions = getAlarmFilterOptions(alarms);
+  const filteredAlarms = filterAlarms(alarms, {
+    deviceType: deviceTypeFilter,
+    level: alarmLevelFilter,
+    status: disposalStatusFilter,
+    region: regionFilter,
+    alarmType: alarmTypeFilter,
+    query: searchQuery,
   });
 
   return (
@@ -165,12 +169,7 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
             className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
           >
             <option value="全部">全部</option>
-            <option value="发电设备">发电设备</option>
-            <option value="储能设备">储能设备</option>
-            <option value="充电设备">充电设备</option>
-            <option value="空调">空调</option>
-            <option value="计量设备">计量设备</option>
-            <option value="调控设备">调控设备</option>
+            {filterOptions.deviceTypes.map(type => <option key={type} value={type}>{type}</option>)}
           </select>
         </div>
 
@@ -182,9 +181,7 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
             className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
           >
             <option value="全部">全部</option>
-            <option value="紧急">紧急</option>
-            <option value="严重">严重</option>
-            <option value="一般">一般</option>
+            {filterOptions.levels.map(level => <option key={level} value={level}>{level}</option>)}
           </select>
         </div>
 
@@ -196,8 +193,7 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
             className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
           >
             <option value="全部">全部</option>
-            <option value="未处置">未处置</option>
-            <option value="已处置">已处置</option>
+            {filterOptions.statuses.map(status => <option key={status} value={status}>{status}</option>)}
           </select>
         </div>
 
@@ -209,13 +205,19 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
             className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
           >
             <option value="全部">全部</option>
-            <option value="区域一">区域一</option>
-            <option value="区域二">区域二</option>
-            <option value="区域三">区域三</option>
-            <option value="区域四">区域四</option>
-            <option value="区域五">区域五</option>
-            <option value="区域六">区域六</option>
-            <option value="区域七">区域七</option>
+            {filterOptions.regions.map(region => <option key={region} value={region}>{region}</option>)}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-slate-400 text-xs">告警类型:</span>
+          <select
+            value={alarmTypeFilter}
+            onChange={(e) => setAlarmTypeFilter(e.target.value)}
+            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
+          >
+            <option value="全部">全部</option>
+            {filterOptions.alarmTypes.map(type => <option key={type} value={type}>{type}</option>)}
           </select>
         </div>
 
@@ -224,7 +226,7 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
             <input 
               type="text"
-              placeholder="输入设备编号或名称搜索..."
+              placeholder="输入设备编号、名称、归属或告警类型搜索..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 text-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs outline-none focus:border-cyan-400 font-mono"
@@ -234,7 +236,7 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
 
         <div className="flex items-center gap-2">
           <button 
-            onClick={() => { setDeviceTypeFilter('全部'); setAlarmLevelFilter('全部'); setDisposalStatusFilter('全部'); setRegionFilter('全部'); setSearchQuery(''); }}
+            onClick={() => { setDeviceTypeFilter('全部'); setAlarmLevelFilter('全部'); setDisposalStatusFilter('全部'); setRegionFilter('全部'); setAlarmTypeFilter('全部'); setSearchQuery(''); }}
             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs cursor-pointer transition-colors"
           >
             重置
@@ -278,6 +280,13 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
+              {filteredAlarms.length === 0 && (
+                <tr>
+                  <td colSpan={13} className="p-8 text-center text-slate-400">
+                    未找到符合筛选条件的告警，请调整筛选条件或清空搜索
+                  </td>
+                </tr>
+              )}
               {filteredAlarms.map((item, index) => (
                 <tr key={item.id} className="hover:bg-slate-800/30 transition-colors">
                   <td className="p-3 text-slate-400 font-mono">{index + 1}</td>

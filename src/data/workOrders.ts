@@ -1,4 +1,4 @@
-import { WorkOrder, WorkOrderLevel } from '../types';
+import { WorkOrder, WorkOrderFilterOptions, WorkOrderLevel, WorkOrderStatus } from '../types';
 
 /** 处置工单初始数据，按生成时间降序排列 */
 export const INITIAL_WORK_ORDERS: WorkOrder[] = [
@@ -39,17 +39,35 @@ export interface WorkOrderFilter {
   level: string;
   region: string;
   status: string;
+  alarmType: string;
   query: string;
 }
 
-/** 按等级 / 区域 / 状态 / 关键字筛选工单，'全部' 与空关键字不过滤 */
+/** 筛选下拉选项由当前工单数据去重推导，顺序与数据首次出现一致 */
+export function getWorkOrderFilterOptions(orders: WorkOrder[]): WorkOrderFilterOptions {
+  const levels: WorkOrderLevel[] = [];
+  const regions: string[] = [];
+  const statuses: WorkOrderStatus[] = [];
+  const alarmTypes: string[] = [];
+  for (const o of orders) {
+    if (!levels.includes(o.level)) levels.push(o.level);
+    if (!regions.includes(o.region)) regions.push(o.region);
+    if (!statuses.includes(o.status)) statuses.push(o.status);
+    if (!alarmTypes.includes(o.alarmType)) alarmTypes.push(o.alarmType);
+  }
+  return { levels, regions, statuses, alarmTypes };
+}
+
+/** 按等级 / 区域 / 状态 / 告警类型 / 关键字筛选工单，'全部' 与空关键字不过滤 */
 export function filterWorkOrders(orders: WorkOrder[], filter: WorkOrderFilter): WorkOrder[] {
   const q = filter.query.trim().toLowerCase();
   return orders.filter(o => {
     if (filter.level !== '全部' && o.level !== filter.level) return false;
     if (filter.region !== '全部' && o.region !== filter.region) return false;
     if (filter.status !== '全部' && o.status !== filter.status) return false;
-    if (q && !o.code.toLowerCase().includes(q) && !o.name.toLowerCase().includes(q)) return false;
+    if (filter.alarmType !== '全部' && o.alarmType !== filter.alarmType) return false;
+    if (q && !o.code.toLowerCase().includes(q) && !o.name.toLowerCase().includes(q)
+      && !o.owner.toLowerCase().includes(q) && !o.alarmType.toLowerCase().includes(q)) return false;
     return true;
   });
 }

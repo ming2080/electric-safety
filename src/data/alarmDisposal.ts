@@ -1,8 +1,10 @@
 import {
   AlarmDeviceTypeStat,
+  AlarmFilterOptions,
   AlarmTypeStat,
   DisposalAlarm,
   DisposalAlarmLevel,
+  DisposalAlarmStatus,
   RegionalAlarmBar
 } from '../types';
 
@@ -82,4 +84,45 @@ export function summarizeAlarmDisposal(alarms: DisposalAlarm[]): AlarmDisposalSu
     completionRate: alarms.length === 0 ? 100 : Math.round((disposed / alarms.length) * 1000) / 10,
     pendingByLevel
   };
+}
+
+export interface AlarmFilter {
+  deviceType: string;
+  level: string;
+  status: string;
+  region: string;
+  alarmType: string;
+  query: string;
+}
+
+/** 筛选下拉选项由当前告警数据去重推导，顺序与数据首次出现一致 */
+export function getAlarmFilterOptions(alarms: DisposalAlarm[]): AlarmFilterOptions {
+  const deviceTypes: string[] = [];
+  const levels: DisposalAlarmLevel[] = [];
+  const statuses: DisposalAlarmStatus[] = [];
+  const regions: string[] = [];
+  const alarmTypes: string[] = [];
+  for (const a of alarms) {
+    if (!deviceTypes.includes(a.type)) deviceTypes.push(a.type);
+    if (!levels.includes(a.level)) levels.push(a.level);
+    if (!statuses.includes(a.status)) statuses.push(a.status);
+    if (!regions.includes(a.region)) regions.push(a.region);
+    if (!alarmTypes.includes(a.alarmType)) alarmTypes.push(a.alarmType);
+  }
+  return { deviceTypes, levels, statuses, regions, alarmTypes };
+}
+
+/** 按设备类型 / 等级 / 处置状态 / 区域 / 告警类型 / 关键字筛选告警 */
+export function filterAlarms(alarms: DisposalAlarm[], filter: AlarmFilter): DisposalAlarm[] {
+  const q = filter.query.trim().toLowerCase();
+  return alarms.filter(a => {
+    if (filter.deviceType !== '全部' && a.type !== filter.deviceType) return false;
+    if (filter.level !== '全部' && a.level !== filter.level) return false;
+    if (filter.status !== '全部' && a.status !== filter.status) return false;
+    if (filter.region !== '全部' && a.region !== filter.region) return false;
+    if (filter.alarmType !== '全部' && a.alarmType !== filter.alarmType) return false;
+    if (q && !a.code.toLowerCase().includes(q) && !a.name.toLowerCase().includes(q)
+      && !a.owner.toLowerCase().includes(q) && !a.alarmType.toLowerCase().includes(q)) return false;
+    return true;
+  });
 }

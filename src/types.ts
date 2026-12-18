@@ -140,6 +140,21 @@ export interface DisposalAlarm {
   time: string;
 }
 
+export interface WorkOrderFilterOptions {
+  levels: WorkOrderLevel[];
+  regions: string[];
+  statuses: WorkOrderStatus[];
+  alarmTypes: string[];
+}
+
+export interface AlarmFilterOptions {
+  deviceTypes: string[];
+  levels: DisposalAlarmLevel[];
+  statuses: DisposalAlarmStatus[];
+  regions: string[];
+  alarmTypes: string[];
+}
+
 /** 告警类型概况卡片的一行统计 */
 export interface AlarmTypeStat {
   label: string;
