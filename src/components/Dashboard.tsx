@@ -39,6 +39,14 @@ import {
   publishCardDeviationRatio,
   summarizePublishCardLoadPoints
 } from '../data/dashboardPublishCard';
+import {
+  DASHBOARD_VPP_CONSUMPTION_RESPONSE,
+  DASHBOARD_VPP_CONSUMPTION_USER_COUNT,
+  DASHBOARD_VPP_GENERATION_PLANT_COUNT,
+  DASHBOARD_VPP_GENERATION_RESPONSE,
+  vppResponseChartMax,
+  vppResponseRate
+} from '../data/dashboardVppResponse';
 import { HazardModal } from './HazardModal';
 import { AiAssistantModal } from './AiAssistantModal';
 import { EnergyMonitoringPage } from './EnergyMonitoringPage';
@@ -178,6 +186,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
   // 用电资源管理各地市虚拟电厂概况数据抽离为数据模块，全省合计与条形比例基准由数据实时汇总
   const vppCityOverview = DASHBOARD_VPP_CITY_OVERVIEW;
   const vppCitySummary = summarizeVppCityOverview(vppCityOverview);
+
+  // 首页虚拟电厂响应情况（发电型/用电型）时序数据抽离为数据模块，柱图纵轴上限由时序值实时推导
+  const vppGenerationResponse = DASHBOARD_VPP_GENERATION_RESPONSE;
+  const vppGenerationChartMax = vppResponseChartMax(vppGenerationResponse.flatMap(item => [item.adj, item.resp]));
+  const vppConsumptionResponse = DASHBOARD_VPP_CONSUMPTION_RESPONSE;
+  const vppConsumptionChartMax = vppResponseChartMax(vppConsumptionResponse.flatMap(item => [item.load, item.resp, item.remain]));
 
   const marketBiddingRecords = [
     { subject: '海南州光伏联盟', type: '日内现货', bidQty: 12500, bidPrice: 382.00, clearQty: 11800, clearPrice: 380.50, status: '已完全成交', period: '10:00 - 12:00' },
@@ -1565,7 +1579,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                     <span>虚拟电厂响应情况 (发电型)</span>
                   </h3>
                   <span className="text-[10px] text-cyan-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-                    3个电厂
+                    {DASHBOARD_VPP_GENERATION_PLANT_COUNT}个电厂
                   </span>
                 </div>
 
@@ -1579,27 +1593,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
 
                 <div className="flex-1 min-h-[160px] bg-slate-950/80 rounded-xl p-3 flex flex-col justify-between border border-slate-800">
                   <div className="relative w-full flex-1 flex items-end justify-between px-1 pt-4 border-b border-slate-800">
-                    {[
-                      { time: '06:00', adj: 420, resp: 310 },
-                      { time: '06:30', adj: 480, resp: 380 },
-                      { time: '07:00', adj: 520, resp: 450 },
-                      { time: '07:30', adj: 490, resp: 410 },
-                      { time: '08:15', adj: 560, resp: 490 },
-                      { time: '08:45', adj: 530, resp: 460 },
-                    ].map((item, idx) => (
+                    {vppGenerationResponse.map((item, idx) => (
                       <div key={idx} className="flex flex-col items-center group relative h-full justify-end flex-1">
                         <div className="absolute -top-10 bg-slate-900 border border-slate-700 text-[9px] p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-xl z-30 pointer-events-none">
                           <div className="text-amber-400">可调: {item.adj}</div>
                           <div className="text-cyan-400">响应: {item.resp}</div>
+                          <div className="text-emerald-400">响应率: {vppResponseRate(item.resp, item.adj)}</div>
                         </div>
                         <div className="flex items-end gap-1 h-full">
                           <div
                             className="w-2 bg-gradient-to-t from-amber-600 to-amber-400 rounded-t-sm transition-all hover:brightness-125 shadow-[0_0_6px_rgba(245,158,11,0.5)]"
-                            style={{ height: `${(item.adj / 600) * 100}%` }}
+                            style={{ height: `${(item.adj / vppGenerationChartMax) * 100}%` }}
                           ></div>
                           <div
                             className="w-2 bg-gradient-to-t from-cyan-600 to-cyan-400 rounded-t-sm transition-all hover:brightness-125 shadow-[0_0_6px_rgba(6,182,212,0.5)]"
-                            style={{ height: `${(item.resp / 600) * 100}%` }}
+                            style={{ height: `${(item.resp / vppGenerationChartMax) * 100}%` }}
                           ></div>
                         </div>
                         <span className="text-[9px] text-slate-500 mt-1 scale-90">{item.time}</span>
@@ -1607,8 +1615,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                     ))}
                   </div>
                   <div className="flex justify-between text-[9px] text-slate-500 px-1 pt-1">
-                    <span>06:00 早高峰</span>
-                    <span>08:45 稳定运行</span>
+                    <span>{vppGenerationResponse[0].time} 早高峰</span>
+                    <span>{vppGenerationResponse[vppGenerationResponse.length - 1].time} 稳定运行</span>
                   </div>
                 </div>
               </div>
@@ -1780,7 +1788,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                     <span>虚拟电厂响应情况 (用电型)</span>
                   </h3>
                   <span className="text-[10px] text-purple-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-                    10个大户
+                    {DASHBOARD_VPP_CONSUMPTION_USER_COUNT}个大户
                   </span>
                 </div>
 
@@ -1795,32 +1803,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
 
                 <div className="flex-1 min-h-[140px] bg-slate-950/80 rounded-xl p-3 flex flex-col justify-between border border-slate-800">
                   <div className="relative w-full flex-1 flex items-end justify-between px-1 pt-4 border-b border-slate-800">
-                    {[
-                      { time: '06:00', load: 380, resp: 290, remain: 150 },
-                      { time: '06:30', load: 430, resp: 340, remain: 120 },
-                      { time: '07:00', load: 490, resp: 390, remain: 95 },
-                      { time: '07:30', load: 460, resp: 360, remain: 110 },
-                      { time: '08:15', load: 510, resp: 420, remain: 80 },
-                      { time: '08:45', load: 480, resp: 390, remain: 100 },
-                    ].map((item, idx) => (
+                    {vppConsumptionResponse.map((item, idx) => (
                       <div key={idx} className="flex flex-col items-center group relative h-full justify-end flex-1">
                         <div className="absolute -top-14 bg-slate-900 border border-slate-700 text-[9px] p-1.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-xl z-30 pointer-events-none">
                           <div className="text-purple-400">可调: {item.load}</div>
                           <div className="text-amber-400">响应: {item.resp}</div>
                           <div className="text-emerald-400">剩余: {item.remain}</div>
+                          <div className="text-cyan-400">响应率: {vppResponseRate(item.resp, item.load)}</div>
                         </div>
                         <div className="flex items-end gap-0.5 h-full">
                           <div
                             className="w-1.5 bg-gradient-to-t from-purple-600 to-purple-400 rounded-t-sm transition-all hover:brightness-125"
-                            style={{ height: `${(item.load / 600) * 100}%` }}
+                            style={{ height: `${(item.load / vppConsumptionChartMax) * 100}%` }}
                           ></div>
                           <div
                             className="w-1.5 bg-gradient-to-t from-amber-600 to-amber-400 rounded-t-sm transition-all hover:brightness-125"
-                            style={{ height: `${(item.resp / 600) * 100}%` }}
+                            style={{ height: `${(item.resp / vppConsumptionChartMax) * 100}%` }}
                           ></div>
                           <div
                             className="w-1.5 bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-sm transition-all hover:brightness-125"
-                            style={{ height: `${(item.remain / 600) * 100}%` }}
+                            style={{ height: `${(item.remain / vppConsumptionChartMax) * 100}%` }}
                           ></div>
                         </div>
                         <span className="text-[9px] text-slate-500 mt-1 scale-90">{item.time}</span>
@@ -1828,8 +1830,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                     ))}
                   </div>
                   <div className="flex justify-between text-[9px] text-slate-500 px-1 pt-1">
-                    <span>06:00 用电高峰</span>
-                    <span>08:45 负荷平稳</span>
+                    <span>{vppConsumptionResponse[0].time} 用电高峰</span>
+                    <span>{vppConsumptionResponse[vppConsumptionResponse.length - 1].time} 负荷平稳</span>
                   </div>
                 </div>
               </div>

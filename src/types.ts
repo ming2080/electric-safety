@@ -585,3 +585,18 @@ export interface DashboardPublishCardLoadPoint {
   val: number;
   bidVal: number;
 }
+
+/** 首页虚拟电厂响应情况（发电型）时序点：adj 为可调出力、resp 为响应出力，单位均为 kW */
+export interface DashboardVppGenerationResponsePoint {
+  time: string;
+  adj: number;
+  resp: number;
+}
+
+/** 首页虚拟电厂响应情况（用电型）时序点：load 为可调负荷、resp 为响应负荷、remain 为剩余容量，单位均为 kW */
+export interface DashboardVppConsumptionResponsePoint {
+  time: string;
+  load: number;
+  resp: number;
+  remain: number;
+}
