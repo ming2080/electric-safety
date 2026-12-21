@@ -1,6 +1,7 @@
 import {
   FlexibleLoadFaultDevice,
-  FlexibleLoadZone
+  FlexibleLoadZone,
+  FlexibleLoadZoneTelemetry
 } from '../types';
 
 /** 10kV 网架区域：负荷与容量以 kW 数值存放，展示时再格式化 */
@@ -48,16 +49,28 @@ export interface FlexibleLoadSummary {
   highLoadCount: number;
   /** 今日负荷过高区域编号 */
   highLoadZoneIds: number[];
+  /** 正常运行区域数 */
+  normalCount: number;
+  /** 接入智能终端总数 */
+  totalDevices: number;
+  /** 配电变压器总台数 */
+  totalTransformers: number;
+  /** 全厂负荷率（百分比数值，保留一位小数） */
+  overallLoadRate: number;
 }
 
 /** 由区域数据汇总页眉概况：总负荷、区域数与过高区域随区域数据实时变化 */
 export function summarizeFlexibleLoad(zones: FlexibleLoadZone[]): FlexibleLoadSummary {
   let totalLoadKw = 0;
   let totalCapacityKw = 0;
+  let totalDevices = 0;
+  let totalTransformers = 0;
   const highLoadZoneIds: number[] = [];
   for (const z of zones) {
     totalLoadKw += z.loadKw;
     totalCapacityKw += z.capacityKw;
+    totalDevices += z.devices;
+    totalTransformers += z.transformers;
     if (z.status === '今日负荷过高') {
       highLoadZoneIds.push(z.id);
     }
@@ -67,7 +80,11 @@ export function summarizeFlexibleLoad(zones: FlexibleLoadZone[]): FlexibleLoadSu
     totalLoadKw,
     totalCapacityKw,
     highLoadCount: highLoadZoneIds.length,
-    highLoadZoneIds
+    highLoadZoneIds,
+    normalCount: zones.length - highLoadZoneIds.length,
+    totalDevices,
+    totalTransformers,
+    overallLoadRate: totalCapacityKw === 0 ? 0 : Math.round((totalLoadKw / totalCapacityKw) * 1000) / 10
   };
 }
 
@@ -75,4 +92,18 @@ export function summarizeFlexibleLoad(zones: FlexibleLoadZone[]): FlexibleLoadSu
 export function zoneLoadRate(zone: FlexibleLoadZone): number {
   if (zone.capacityKw === 0) return 0;
   return Math.round((zone.loadKw / zone.capacityKw) * 1000) / 10;
+}
+
+/**
+ * 由区域负荷与容量推导子设备遥测：切换区域时进线电压/电流、主变油温与
+ * 可中断潜力随该区域负荷率联动，不再各区域共用一组写死数值。
+ */
+export function deriveZoneTelemetry(zone: FlexibleLoadZone): FlexibleLoadZoneTelemetry {
+  const loadRate = zoneLoadRate(zone);
+  const voltageKv = Math.round((10.5 - (loadRate / 100) * 0.5) * 10) / 10;
+  // 三相电流 I = P / (√3 · U · cosφ)，功率因数取 0.95
+  const currentA = Math.round((zone.loadKw / (Math.sqrt(3) * voltageKv * 0.95)) * 10) / 10;
+  const oilTempC = Math.round(35 + loadRate * 0.35);
+  const interruptibleKw = Math.round((zone.loadKw * 0.36) / 10) * 10;
+  return { voltageKv, currentA, oilTempC, interruptibleKw };
 }

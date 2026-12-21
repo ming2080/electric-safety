@@ -212,6 +212,27 @@ export interface FlexibleLoadFaultDevice {
   operator: string;
 }
 
+/** 柔性负荷调控滑杆配置：取值范围、步进、默认值与刻度标注 */
+export interface FlexibleLoadDispatchConfig {
+  minKw: number;
+  maxKw: number;
+  stepKw: number;
+  defaultKw: number;
+  marks: { valueKw: number; label: string }[];
+}
+
+/** 柔性负荷区域子设备遥测：由区域负荷、容量推导，不逐区写死 */
+export interface FlexibleLoadZoneTelemetry {
+  /** 母线进线电压（kV） */
+  voltageKv: number;
+  /** 母线进线电流（A） */
+  currentA: number;
+  /** 主变油温（°C） */
+  oilTempC: number;
+  /** 空调与生产负荷终端群可中断潜力（kW） */
+  interruptibleKw: number;
+}
+
 export type EnergyMonitoringRecordStatus = 'normal' | 'warning' | 'mild_alert' | 'critical';
 
 /** 能耗监测页监测快照记录 */

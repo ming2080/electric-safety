@@ -3,7 +3,8 @@ import {
   Zap, Sliders, Activity, ShieldCheck, AlertTriangle, Play, RefreshCw,
   CheckCircle2, ArrowUpRight, Cpu, BarChart3, Radio, Layers, X, FileText
 } from 'lucide-react';
-import { DEFAULT_FAULT_DEVICE, FLEXIBLE_LOAD_ZONES, formatKw, summarizeFlexibleLoad, zoneLoadRate } from '../data/flexibleLoad';
+import { DEFAULT_FAULT_DEVICE, FLEXIBLE_LOAD_ZONES, deriveZoneTelemetry, formatKw, summarizeFlexibleLoad, zoneLoadRate } from '../data/flexibleLoad';
+import { FAULT_WORK_ORDER_SERIAL, FLEXIBLE_LOAD_DISPATCH, clampDispatchPower } from '../data/flexibleLoadDispatch';
 
 interface FlexibleLoadPageProps {
   plantName: string;
@@ -12,7 +13,7 @@ interface FlexibleLoadPageProps {
 
 export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, systemDateTime }) => {
   const [selectedZone, setSelectedZone] = useState<number>(1);
-  const [targetPower, setTargetPower] = useState<number>(3200);
+  const [targetPower, setTargetPower] = useState<number>(FLEXIBLE_LOAD_DISPATCH.defaultKw);
   const [isExecuting, setIsExecuting] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -26,10 +27,12 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
   };
 
   const handleExecuteDispatch = () => {
+    const dispatchKw = clampDispatchPower(targetPower);
+    setTargetPower(dispatchKw);
     setIsExecuting(true);
     setTimeout(() => {
       setIsExecuting(false);
-      showToast(`已成功向 [${plantName} - #${selectedZone}区域] 下发 ${targetPower}kW 柔性调控指令`);
+      showToast(`已成功向 [${plantName} - #${selectedZone}区域] 下发 ${dispatchKw.toLocaleString()}kW 柔性调控指令`);
     }, 1200);
   };
 
@@ -38,6 +41,8 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
 
   const currentZoneData = zones.find(z => z.id === selectedZone) || zones[0];
   const currentZoneHighLoad = currentZoneData.status === '今日负荷过高';
+  const currentTelemetry = deriveZoneTelemetry(currentZoneData);
+  const currentLoadRate = zoneLoadRate(currentZoneData);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -63,7 +68,7 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
               </span>
             </div>
             <p className="text-slate-400 text-xs mt-1">
-              系统时间: {systemDateTime} · 全厂总负荷容量: <span className="text-white font-bold">{formatKw(summary.totalLoadKw)}</span> · 拓扑节点监控: <span className="text-emerald-400 font-bold">{summary.zoneCount}个区域正常联通</span>
+              系统时间: {systemDateTime} · 全厂总负荷: <span className="text-white font-bold">{formatKw(summary.totalLoadKw)}</span> / 总容量 {formatKw(summary.totalCapacityKw)}（负荷率 {summary.overallLoadRate}%） · 拓扑节点监控: <span className="text-emerald-400 font-bold">{summary.normalCount}个区域正常运行</span>{summary.highLoadCount > 0 && <span className="text-amber-400 font-bold"> · {summary.highLoadCount}个今日负荷过高（{summary.highLoadZoneIds.map(id => `#${id}`).join('、')}）</span>} · 接入终端 {summary.totalDevices} 个 / 主变 {summary.totalTransformers} 台
             </p>
           </div>
         </div>
@@ -174,19 +179,19 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
               <span className="text-slate-300">目标柔性平抑/削峰功率 (kW):</span>
               <span className="text-cyan-300 font-bold text-base font-sans tabular-nums">{targetPower.toLocaleString()} kW</span>
             </div>
-            <input 
-              type="range" 
-              min="200" 
-              max="2500" 
-              step="50"
-              value={targetPower} 
+            <input
+              type="range"
+              min={FLEXIBLE_LOAD_DISPATCH.minKw}
+              max={FLEXIBLE_LOAD_DISPATCH.maxKw}
+              step={FLEXIBLE_LOAD_DISPATCH.stepKw}
+              value={targetPower}
               onChange={(e) => setTargetPower(Number(e.target.value))}
               className="w-full accent-cyan-400 bg-slate-800 h-2 rounded-lg cursor-pointer"
             />
             <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-              <span>200 kW (微调)</span>
-              <span>1,200 kW (平衡)</span>
-              <span>2,500 kW (最大极限)</span>
+              {FLEXIBLE_LOAD_DISPATCH.marks.map(mark => (
+                <span key={mark.valueKw}>{mark.valueKw.toLocaleString()} kW ({mark.label})</span>
+              ))}
             </div>
           </div>
 
@@ -219,7 +224,7 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
               <div className="p-3 bg-slate-950 rounded-xl border border-slate-800/80 flex items-center justify-between">
                 <div>
                   <div className="text-slate-200 font-medium">10kV 母线进线柜 #{selectedZone}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">电压: 10.2kV · 电流: 284.5A</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">电压: {currentTelemetry.voltageKv.toFixed(1)}kV · 电流: {currentTelemetry.currentA.toFixed(1)}A</div>
                 </div>
                 <span className="text-[10px] text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">正常</span>
               </div>
@@ -227,15 +232,15 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
               <div className="p-3 bg-slate-950 rounded-xl border border-slate-800/80 flex items-center justify-between">
                 <div>
                   <div className="text-slate-200 font-medium">智能配电变压器 T{selectedZone}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">负荷率: {zoneLoadRate(currentZoneData)}% · 油温: 58°C</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">负荷率: {currentLoadRate}% · 油温: {currentTelemetry.oilTempC}°C</div>
                 </div>
-                <span className="text-[10px] text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800">运行</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded border ${currentLoadRate >= 90 ? 'text-amber-400 bg-amber-950/60 border-amber-800' : 'text-cyan-400 bg-cyan-950/60 border-cyan-800'}`}>{currentLoadRate >= 90 ? '重载' : '运行'}</span>
               </div>
 
               <div className="p-3 bg-slate-950 rounded-xl border border-slate-800/80 flex items-center justify-between">
                 <div>
                   <div className="text-slate-200 font-medium">空调与生产负荷终端群</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">可中断潜力: 350.0 kW</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">可中断潜力: {formatKw(currentTelemetry.interruptibleKw)} · 接入终端 {currentZoneData.devices} 个</div>
                 </div>
                 <span className="text-[10px] text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800">可调</span>
               </div>
@@ -260,7 +265,7 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
               </div>
               <div className="flex items-center gap-4">
                 <div className="text-right font-mono text-[11px] text-slate-400">
-                  <div className="tracking-widest font-bold text-cyan-300">2026101600001</div>
+                  <div className="tracking-widest font-bold text-cyan-300">{FAULT_WORK_ORDER_SERIAL}</div>
                   <div className="text-[9px] text-slate-500">BARCODE SERIAL</div>
                 </div>
                 <button 
@@ -302,7 +307,7 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
                     <div className="p-2.5 bg-slate-900/60 text-slate-400 font-semibold border-r border-slate-800 col-span-1">告警时间</div>
                     <div className="p-2.5 text-slate-200 font-mono col-span-1 border-r border-slate-800">{systemDateTime}</div>
                     <div className="p-2.5 bg-slate-900/60 text-slate-400 font-semibold border-r border-slate-800 col-span-1">告警时长</div>
-                    <div className="p-2.5 text-slate-200 font-mono col-span-1">45min</div>
+                    <div className="p-2.5 text-slate-200 font-mono col-span-1">{modalDevice.duration}</div>
                   </div>
                 </div>
               </div>
@@ -418,7 +423,7 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
               <button 
                 onClick={() => {
                   setIsModalOpen(false);
-                  showToast(`故障处置工单 [2026101600001] 已成功生成并归档！`);
+                  showToast(`故障处置工单 [${FAULT_WORK_ORDER_SERIAL}] 已成功生成并归档！`);
                 }}
                 className="px-6 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-medium shadow-lg shadow-cyan-900/30 transition-all cursor-pointer"
               >
