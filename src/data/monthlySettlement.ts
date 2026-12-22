@@ -1,9 +1,12 @@
 import {
+  FilterOption,
   MonthlySettlementBillItem,
   MonthlySettlementOverviewCard,
   MonthlySettlementRecord,
+  MonthlySettlementSummary,
   MonthlySettlementTradeRow
 } from '../types';
+import { buildFilterOptions, matchesFilter } from './filterOptions';
 
 /** 月度结算默认结算月份 */
 export const DEFAULT_SETTLEMENT_MONTH = '6月';
@@ -61,16 +64,36 @@ export const MONTHLY_BILL_TRADE_ROWS: MonthlySettlementTradeRow[] = [
   { type: '中长期', code: 'ZCQ20261016005', date: '10-16', energy: '322.98', price: '2.12', cost: '623.09' },
 ];
 
-/** 按账单状态与关键字筛选月度结算明细 */
+/** 账单状态选项：由结算明细状态去重推导，批量生成/结算后计数自动跟随 */
+export function getMonthlyStatusOptions(records: MonthlySettlementRecord[]): FilterOption[] {
+  return buildFilterOptions(records, (r) => r.status, '全部状态');
+}
+
+/** 用户类型选项：由结算明细用户类型去重推导并带条数 */
+export function getMonthlyTypeOptions(records: MonthlySettlementRecord[]): FilterOption[] {
+  return buildFilterOptions(records, (r) => r.type, '全部用户类型');
+}
+
+/** 按账单状态、用户类型与关键字筛选月度结算明细，关键字可搜编号、名称、类型与状态 */
 export function filterMonthlySettlements(
   records: MonthlySettlementRecord[],
   statusFilter: string,
-  searchQuery: string
+  searchQuery: string,
+  typeFilter: string = '全部'
 ): MonthlySettlementRecord[] {
   const query = searchQuery.trim().toLowerCase();
   return records.filter((record) => {
-    if (statusFilter !== '全部' && record.status !== statusFilter) return false;
-    if (query && !record.code.toLowerCase().includes(query) && !record.name.toLowerCase().includes(query)) return false;
+    if (!matchesFilter(statusFilter, record.status)) return false;
+    if (!matchesFilter(typeFilter, record.type)) return false;
+    if (
+      query &&
+      !record.code.toLowerCase().includes(query) &&
+      !record.name.toLowerCase().includes(query) &&
+      !record.type.toLowerCase().includes(query) &&
+      !record.status.toLowerCase().includes(query)
+    ) {
+      return false;
+    }
     return true;
   });
 }
@@ -87,13 +110,9 @@ function formatAmount(value: number): string {
 }
 
 /** 筛选后明细的合计：调控电量、调控收益、奖励收益与总收益随筛选实时汇总 */
-export function summarizeMonthlySettlements(records: MonthlySettlementRecord[]): {
-  count: number;
-  energy: string;
-  profit: string;
-  bonus: string;
-  total: string;
-} {
+export function summarizeMonthlySettlements(
+  records: MonthlySettlementRecord[]
+): MonthlySettlementSummary {
   const sums = records.reduce(
     (acc, record) => ({
       energy: acc.energy + parseAmount(record.energy),

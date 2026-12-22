@@ -10,8 +10,11 @@ import {
   MONTHLY_SETTLEMENT_RECORDS,
   SETTLEMENT_MONTH_OPTIONS,
   filterMonthlySettlements,
+  getMonthlyStatusOptions,
+  getMonthlyTypeOptions,
   summarizeMonthlySettlements
 } from '../data/monthlySettlement';
+import { FilterSelect } from './FilterSelect';
 import type { MonthlySettlementBillItem, MonthlySettlementRecord } from '../types';
 
 interface MonthlySettlementPageProps {
@@ -22,6 +25,7 @@ interface MonthlySettlementPageProps {
 export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ plantName, systemDateTime }) => {
   const [settlementMonth, setSettlementMonth] = useState<string>(DEFAULT_SETTLEMENT_MONTH);
   const [statusFilter, setStatusFilter] = useState<string>('全部');
+  const [typeFilter, setTypeFilter] = useState<string>('全部');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -101,7 +105,7 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
     }
   };
 
-  const filteredSettlements = filterMonthlySettlements(settlements, statusFilter, searchQuery);
+  const filteredSettlements = filterMonthlySettlements(settlements, statusFilter, searchQuery, typeFilter);
   const filteredSummary = summarizeMonthlySettlements(filteredSettlements);
 
   return (
@@ -215,17 +219,22 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
 
           <div className="flex items-center gap-2">
             <span className="text-slate-400 text-xs">账单状态:</span>
-            <select 
-              value={statusFilter} 
-              onChange={(e) => setStatusFilter(e.target.value)}
+            <FilterSelect
+              value={statusFilter}
+              onChange={(value) => { setStatusFilter(value); setSelectedIds([]); }}
+              options={getMonthlyStatusOptions(settlements)}
               className="bg-slate-900 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-            >
-              <option value="全部">全部状态</option>
-              <option value="待生成">待生成</option>
-              <option value="待确认">待确认</option>
-              <option value="待结算">待结算</option>
-              <option value="已结算">已结算</option>
-            </select>
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-slate-400 text-xs">用户类型:</span>
+            <FilterSelect
+              value={typeFilter}
+              onChange={(value) => { setTypeFilter(value); setSelectedIds([]); }}
+              options={getMonthlyTypeOptions(settlements)}
+              className="bg-slate-900 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
+            />
           </div>
 
           <div className="flex items-center gap-2 flex-1 min-w-[200px]">
@@ -233,7 +242,7 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
               <input 
                 type="text"
-                placeholder="输入用电编号或用户名称搜索..."
+                placeholder="输入用电编号、名称、类型或状态搜索..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full bg-slate-900 border border-slate-800 text-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs outline-none focus:border-cyan-400 font-mono"
@@ -243,7 +252,7 @@ export const MonthlySettlementPage: React.FC<MonthlySettlementPageProps> = ({ pl
 
           <div className="flex items-center gap-2">
             <button 
-              onClick={() => { setStatusFilter('全部'); setSearchQuery(''); setSelectedIds([]); }}
+              onClick={() => { setStatusFilter('全部'); setTypeFilter('全部'); setSearchQuery(''); setSelectedIds([]); }}
               className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs cursor-pointer transition-colors"
             >
               重置

@@ -1,10 +1,14 @@
 import {
+  FilterOption,
   MarketClearing,
+  MarketClearingSummary,
   MarketDeclareCell,
   MarketDeclareSlot,
   MarketDeclareUser,
-  MarketDemand
+  MarketDemand,
+  MarketDemandSummary
 } from '../types';
+import { buildFilterOptions, matchesFilter } from './filterOptions';
 
 /** 市场交易页申报遵从率 */
 export const MARKET_COMPLIANCE_RATE = '91.8%';
@@ -95,4 +99,77 @@ function parsePower(value: string): number {
 export function summarizeMarketClearingTotal(clearings: MarketClearing[]): string {
   const total = clearings.reduce((sum, item) => sum + parsePower(item.clearingPower), 0);
   return total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** 市场交易类型展示名：数据里的简写映射为下拉完整叫法，未知类型原样展示 */
+const MARKET_TYPE_LABELS: Record<string, string> = {
+  日前: '日前现货',
+  日内: '日内现货',
+  多月: '多月长协',
+  年度: '年度长协',
+};
+
+const marketTypeLabel = (type: string): string => MARKET_TYPE_LABELS[type] ?? type;
+
+/** 发布需求交易类型选项：由需求数据去重推导（含日内等全部实际类型） */
+export function getMarketDemandTypeOptions(demands: MarketDemand[]): FilterOption[] {
+  return buildFilterOptions(demands, (d) => d.type, '全部交易类型', marketTypeLabel);
+}
+
+/** 发布需求推送状态选项：随批量推送等状态变更实时更新计数 */
+export function getMarketPushStatusOptions(demands: MarketDemand[]): FilterOption[] {
+  return buildFilterOptions(demands, (d) => d.pushStatus, '全部状态');
+}
+
+/** 出清结果执行状态选项：由出清数据去重推导 */
+export function getMarketExecStatusOptions(clearings: MarketClearing[]): FilterOption[] {
+  return buildFilterOptions(clearings, (c) => c.execStatus, '全部执行类型');
+}
+
+/** 出清结果申报主体选项：由出清数据去重推导 */
+export function getMarketSubjectOptions(clearings: MarketClearing[]): FilterOption[] {
+  return buildFilterOptions(clearings, (c) => c.subject, '全部主体');
+}
+
+/** 按交易类型与推送状态筛选市场发布需求 */
+export function filterMarketDemands(
+  demands: MarketDemand[],
+  typeFilter: string,
+  pushStatusFilter: string
+): MarketDemand[] {
+  return demands.filter(
+    (d) => matchesFilter(typeFilter, d.type) && matchesFilter(pushStatusFilter, d.pushStatus)
+  );
+}
+
+/** 按执行状态与申报主体筛选市场出清结果 */
+export function filterMarketClearings(
+  clearings: MarketClearing[],
+  execStatusFilter: string,
+  subjectFilter: string
+): MarketClearing[] {
+  return clearings.filter(
+    (c) => matchesFilter(execStatusFilter, c.execStatus) && matchesFilter(subjectFilter, c.subject)
+  );
+}
+
+function formatPower(value: number): string {
+  return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** 筛选后发布需求汇总：条数与交易总量合计随筛选实时联动 */
+export function summarizeMarketDemands(demands: MarketDemand[]): MarketDemandSummary {
+  return {
+    count: demands.length,
+    totalPower: formatPower(demands.reduce((sum, d) => sum + parsePower(d.totalPower), 0)),
+  };
+}
+
+/** 筛选后出清结果汇总：条数、出清总量与申报总量合计随筛选实时联动 */
+export function summarizeMarketClearings(clearings: MarketClearing[]): MarketClearingSummary {
+  return {
+    count: clearings.length,
+    clearingPower: formatPower(clearings.reduce((sum, c) => sum + parsePower(c.clearingPower), 0)),
+    declarePower: formatPower(clearings.reduce((sum, c) => sum + parsePower(c.declarePower), 0)),
+  };
 }

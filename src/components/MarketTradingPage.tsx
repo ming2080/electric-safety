@@ -4,6 +4,12 @@ import {
 } from 'lucide-react';
 import {
   buildMarketDeclareGrid,
+  filterMarketClearings,
+  filterMarketDemands,
+  getMarketDemandTypeOptions,
+  getMarketExecStatusOptions,
+  getMarketPushStatusOptions,
+  getMarketSubjectOptions,
   getMarketUserSlots,
   MARKET_CLEARINGS,
   MARKET_COMPLIANCE_RATE,
@@ -11,8 +17,11 @@ import {
   MARKET_DECLARE_TIME_SLOTS,
   MARKET_DECLARE_USERS,
   MARKET_DEMANDS,
-  summarizeMarketClearingTotal
+  summarizeMarketClearingTotal,
+  summarizeMarketClearings,
+  summarizeMarketDemands
 } from '../data/marketTrading';
+import { FilterSelect } from './FilterSelect';
 import type { MarketDeclareCell } from '../types';
 
 interface MarketTradingPageProps {
@@ -23,6 +32,10 @@ interface MarketTradingPageProps {
 export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName, systemDateTime }) => {
   const [activeTab, setActiveTab] = useState<'demand' | 'clearing'>('demand');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [demandTypeFilter, setDemandTypeFilter] = useState<string>('全部');
+  const [pushStatusFilter, setPushStatusFilter] = useState<string>('全部');
+  const [execStatusFilter, setExecStatusFilter] = useState<string>('全部');
+  const [subjectFilter, setSubjectFilter] = useState<string>('全部');
 
   // Declaration Modal State ("我要申报")
   const [isDeclareModalOpen, setIsDeclareModalOpen] = useState<boolean>(false);
@@ -90,6 +103,12 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
   };
 
   const clearingTotal = summarizeMarketClearingTotal(clearings);
+
+  // 筛选选项由当前数据去重推导，列表与汇总随筛选真实过滤、实时联动
+  const filteredDemands = filterMarketDemands(demands, demandTypeFilter, pushStatusFilter);
+  const demandSummary = summarizeMarketDemands(filteredDemands);
+  const filteredClearings = filterMarketClearings(clearings, execStatusFilter, subjectFilter);
+  const clearingSummary = summarizeMarketClearings(filteredClearings);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -167,26 +186,27 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
           <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-slate-400">交易类型过滤:</span>
-              <select className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400">
-                <option>全部交易类型</option>
-                <option>日前现货</option>
-                <option>多月长协</option>
-                <option>年度长协</option>
-              </select>
+              <FilterSelect
+                value={demandTypeFilter}
+                onChange={setDemandTypeFilter}
+                options={getMarketDemandTypeOptions(demands)}
+              />
               <span className="text-slate-400">推送状态:</span>
-              <select className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400">
-                <option>全部状态</option>
-                <option>已推送</option>
-                <option>未推送</option>
-              </select>
+              <FilterSelect
+                value={pushStatusFilter}
+                onChange={setPushStatusFilter}
+                options={getMarketPushStatusOptions(demands)}
+              />
             </div>
             <div className="text-xs text-slate-400">
               近期申报周期: <span className="text-cyan-300 font-bold">2026-10-16</span>
+              {' '}· 筛选出 <span className="text-white font-bold">{demandSummary.count}</span> 条 · 交易总量合计{' '}
+              <span className="text-amber-300 font-bold">{demandSummary.totalPower} MW</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {demands.map(item => (
+            {filteredDemands.map(item => (
               <div key={item.id} className="bg-slate-900/95 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 space-y-4 shadow-xl transition-all relative overflow-hidden group">
                 <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
                   <div className="flex items-center gap-2">
@@ -236,6 +256,11 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
               </div>
             ))}
           </div>
+          {filteredDemands.length === 0 && (
+            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+              当前交易类型与推送状态组合下暂无市场发布需求
+            </div>
+          )}
         </div>
       )}
 
@@ -245,25 +270,28 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
           <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-slate-400">执行状态过滤:</span>
-              <select className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400">
-                <option>全部执行类型</option>
-                <option>待执行</option>
-                <option>已执行</option>
-              </select>
+              <FilterSelect
+                value={execStatusFilter}
+                onChange={setExecStatusFilter}
+                options={getMarketExecStatusOptions(clearings)}
+              />
               <span className="text-slate-400">申报主体:</span>
-              <select className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400">
-                <option>全部主体</option>
-                <option>用户申报</option>
-                <option>厂站申报</option>
-              </select>
+              <FilterSelect
+                value={subjectFilter}
+                onChange={setSubjectFilter}
+                options={getMarketSubjectOptions(clearings)}
+              />
             </div>
             <div className="text-xs text-slate-400">
               出清基准时间: <span className="text-emerald-300 font-bold">2026-10-16 (近期降序)</span>
+              {' '}· 筛选出 <span className="text-white font-bold">{clearingSummary.count}</span> 条 · 出清合计{' '}
+              <span className="text-cyan-300 font-bold">{clearingSummary.clearingPower} MW</span> / 申报合计{' '}
+              <span className="text-slate-200 font-bold">{clearingSummary.declarePower} MW</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {clearings.map(item => (
+            {filteredClearings.map(item => (
               <div key={item.id} className="bg-slate-900/95 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 space-y-4 shadow-xl transition-all relative overflow-hidden">
                 <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
                   <div className="flex items-center gap-2">
@@ -316,6 +344,11 @@ export const MarketTradingPage: React.FC<MarketTradingPageProps> = ({ plantName,
               </div>
             ))}
           </div>
+          {filteredClearings.length === 0 && (
+            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+              当前执行状态与申报主体组合下暂无市场出清结果
+            </div>
+          )}
         </div>
       )}
 

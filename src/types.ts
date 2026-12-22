@@ -636,3 +636,41 @@ export interface DashboardVppConsumptionResponsePoint {
   resp: number;
   remain: number;
 }
+
+/** 筛选下拉选项：value 为过滤取值，count 为当前数据中命中条数 */
+export interface FilterOption {
+  value: string;
+  label: string;
+  count: number;
+}
+
+/** 市场交易页筛选后发布需求汇总：totalPower 为交易总量合计（MW，千分位字符串） */
+export interface MarketDemandSummary {
+  count: number;
+  totalPower: string;
+}
+
+/** 市场交易页筛选后出清结果汇总：clearingPower/declarePower 为出清/申报总量合计（MW，千分位字符串） */
+export interface MarketClearingSummary {
+  count: number;
+  clearingPower: string;
+  declarePower: string;
+}
+
+/** 日清分筛选合计：出清量/执行量/交易收益为千分位字符串，trades 为参与交易次数合计 */
+export interface DailyClearingSummary {
+  count: number;
+  trades: number;
+  clearingPower: string;
+  execPower: string;
+  revenue: string;
+}
+
+/** 月结算筛选合计：调控电量与各项收益为千分位字符串 */
+export interface MonthlySettlementSummary {
+  count: number;
+  energy: string;
+  profit: string;
+  bonus: string;
+  total: string;
+}

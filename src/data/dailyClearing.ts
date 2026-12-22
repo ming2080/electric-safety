@@ -2,9 +2,12 @@ import {
   DailyClearingGenerateRecord,
   DailyClearingDetailRecord,
   DailyClearingRecord,
+  DailyClearingSummary,
   DailyClearingTradeRow,
+  FilterOption,
   HourlyPowerSlot
 } from '../types';
+import { buildFilterOptions, matchesFilter } from './filterOptions';
 
 /** 日清分默认清分周期 */
 export const DEFAULT_DATE_RANGE = '10-15 ~ 10-16';
@@ -71,3 +74,71 @@ export const GENERATE_TRADE_ROWS: DailyClearingTradeRow[] = [
   { type: '月度', code: 'YD2024080001', date: '10-13', energy: '322.98', price: '2.12', fee: '623.09' },
   { type: '中长期', code: 'ZCQ2024070002', date: '10-12', energy: '322.98', price: '2.12', fee: '623.09' },
 ];
+
+/** 日清分用户类型展示名：数据简写映射为下拉完整叫法，未知类型原样展示 */
+const DAILY_CLEARING_TYPE_LABELS: Record<string, string> = {
+  工业: '工业大用户',
+  商业: '商业算力',
+  农业: '农业负荷',
+  科技: '科技大数据',
+};
+
+/** 交易品种选项：由清分记录的用户类型去重推导并带条数 */
+export function getDailyClearingTypeOptions(records: DailyClearingRecord[]): FilterOption[] {
+  return buildFilterOptions(
+    records,
+    (r) => r.type,
+    '全部交易品种',
+    (type) => DAILY_CLEARING_TYPE_LABELS[type] ?? type
+  );
+}
+
+/** 按交易品种与关键字筛选日清分记录，关键字可搜用户号、名称与用户类型 */
+export function filterDailyClearings(
+  records: DailyClearingRecord[],
+  varietyFilter: string,
+  searchQuery: string
+): DailyClearingRecord[] {
+  const query = searchQuery.trim().toLowerCase();
+  return records.filter((record) => {
+    if (!matchesFilter(varietyFilter, record.type)) return false;
+    if (
+      query &&
+      !record.userNo.toLowerCase().includes(query) &&
+      !record.name.toLowerCase().includes(query) &&
+      !record.type.toLowerCase().includes(query)
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
+function parseDailyAmount(value: string): number {
+  const parsed = Number.parseFloat(value.replace(/,/g, ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatDailyAmount(value: number): string {
+  return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/** 筛选合计：条数、参与交易次数、出清量、执行量与交易收益随筛选实时汇总 */
+export function summarizeDailyClearings(records: DailyClearingRecord[]): DailyClearingSummary {
+  const sums = records.reduce(
+    (acc, record) => ({
+      trades: acc.trades + record.trades,
+      clearing: acc.clearing + parseDailyAmount(record.clearingPower),
+      exec: acc.exec + parseDailyAmount(record.execPower),
+      revenue: acc.revenue + parseDailyAmount(record.revenue),
+    }),
+    { trades: 0, clearing: 0, exec: 0, revenue: 0 }
+  );
+  return {
+    count: records.length,
+    trades: sums.trades,
+    clearingPower: formatDailyAmount(sums.clearing),
+    execPower: formatDailyAmount(sums.exec),
+    revenue: formatDailyAmount(sums.revenue),
+  };
+}

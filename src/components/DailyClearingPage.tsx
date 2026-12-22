@@ -8,9 +8,13 @@ import {
   DEFAULT_DATE_RANGE,
   DEFAULT_DETAIL_RECORD,
   DEFAULT_GENERATE_RECORD,
+  filterDailyClearings,
   GENERATE_TRADE_ROWS,
-  HOURLY_POWER_SLOTS
+  getDailyClearingTypeOptions,
+  HOURLY_POWER_SLOTS,
+  summarizeDailyClearings
 } from '../data/dailyClearing';
+import { FilterSelect } from './FilterSelect';
 import {
   DailyClearingDetailRecord,
   DailyClearingGenerateRecord,
@@ -83,21 +87,9 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
   // Daily clearing items sorted descending by recent execution time
   const [clearings, setClearings] = useState<DailyClearingRecord[]>(DAILY_CLEARING_RECORDS);
 
-  const filteredClearings = clearings.filter(c => {
-    if (varietyFilter !== '全部' && c.type !== varietyFilter) return false;
-    if (searchQuery && !c.userNo.toLowerCase().includes(searchQuery.toLowerCase()) && !c.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    return true;
-  });
-
-  // 筛选合计：随交易品种与搜索条件实时汇总
-  const filteredTotals = filteredClearings.reduce(
-    (acc, c) => ({
-      clearing: acc.clearing + parseFloat(c.clearingPower.replace(/,/g, '')),
-      exec: acc.exec + parseFloat(c.execPower.replace(/,/g, '')),
-      revenue: acc.revenue + parseFloat(c.revenue.replace(/,/g, '')),
-    }),
-    { clearing: 0, exec: 0, revenue: 0 }
-  );
+  // 筛选与合计均由数据模块推导：品种选项去重带计数，关键字可搜用户类型
+  const filteredClearings = filterDailyClearings(clearings, varietyFilter, searchQuery);
+  const filteredTotals = summarizeDailyClearings(filteredClearings);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -155,17 +147,11 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">交易品种:</span>
-          <select 
-            value={varietyFilter} 
-            onChange={(e) => setVarietyFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部交易品种</option>
-            <option value="工业">工业大用户</option>
-            <option value="商业">商业算力</option>
-            <option value="农业">农业负荷</option>
-            <option value="科技">科技大数据</option>
-          </select>
+          <FilterSelect
+            value={varietyFilter}
+            onChange={setVarietyFilter}
+            options={getDailyClearingTypeOptions(clearings)}
+          />
         </div>
 
         <div className="flex items-center gap-2 flex-1 min-w-[200px]">
@@ -173,7 +159,7 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
             <input 
               type="text"
-              placeholder="输入用户号或名称搜索..."
+              placeholder="输入用户号、名称或用户类型搜索..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-950 border border-slate-800 text-slate-200 rounded-lg pl-9 pr-3 py-1.5 text-xs outline-none focus:border-cyan-400 font-mono"
@@ -278,9 +264,10 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
         {/* 筛选合计：总出清量 / 总执行量 / 总交易收益随筛选实时汇总 */}
         <div className="flex flex-wrap items-center gap-6 border-t border-slate-800 pt-4 text-[11px] font-mono text-slate-300">
           <span className="text-slate-400 font-sans font-medium">筛选合计</span>
-          <span>总出清量: <strong className="text-slate-100">{filteredTotals.clearing.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kW</strong></span>
-          <span>总执行量: <strong className="text-amber-300">{filteredTotals.exec.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kW</strong></span>
-          <span>总交易收益: <strong className="text-emerald-300">{filteredTotals.revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 元</strong></span>
+          <span>参与交易: <strong className="text-cyan-300">{filteredTotals.trades} 次</strong></span>
+          <span>总出清量: <strong className="text-slate-100">{filteredTotals.clearingPower} kW</strong></span>
+          <span>总执行量: <strong className="text-amber-300">{filteredTotals.execPower} kW</strong></span>
+          <span>总交易收益: <strong className="text-emerald-300">{filteredTotals.revenue} 元</strong></span>
         </div>
       </div>
 
