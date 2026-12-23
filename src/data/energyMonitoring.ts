@@ -3,7 +3,9 @@ import {
   EnergyTariffSegment,
   EnergyTrendPoint,
   EnergyWarningDay,
-  EquipmentEfficiency
+  EquipmentEfficiency,
+  EnergyRecordSummary,
+  EquipmentEfficiencySummary
 } from '../types';
 
 /** 能耗监测历史明细：按时间降序排列，近期 10 条监测快照 */
@@ -291,6 +293,28 @@ export const ENERGY_TARIFF_STRUCTURE: EnergyTariffSegment[] = [
   { name: '平段时段 (12:00-14:00, 22:00-23:00)', pct: 21.8, kwh: '28,002 kWh', color: '#06b6d4', price: '0.65 元/kWh' },
   { name: '低谷时段 (23:00-次日07:00)', pct: 18.5, kwh: '23,764 kWh', color: '#10b981', price: '0.31 元/kWh' }
 ];
+
+const formatEnergyNumber = (v: number) =>
+  v.toLocaleString('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** 筛选后能耗明细汇总：表尾条数、负荷与累计用能合计随筛选实时联动 */
+export function summarizeEnergyRecords(records: EnergyMonitoringRecord[]): EnergyRecordSummary {
+  return {
+    count: records.length,
+    realtimeLoad: formatEnergyNumber(records.reduce((s, r) => s + r.realtimeLoad, 0)),
+    accumulatedKWh: formatEnergyNumber(records.reduce((s, r) => s + r.accumulatedKWh, 0)),
+    warningCount: records.filter((r) => r.statusType !== 'normal').length
+  };
+}
+
+/** 筛选后设备能效汇总：设备数、能效关注数与平均健康度随分类筛选联动 */
+export function summarizeEquipmentEfficiency(list: EquipmentEfficiency[]): EquipmentEfficiencySummary {
+  return {
+    count: list.length,
+    warningCount: list.filter((e) => e.isWarning).length,
+    avgHealth: list.length ? Math.round(list.reduce((s, e) => s + e.health, 0) / list.length) : 0
+  };
+}
 
 export interface EnergyWarningSummary {
   /** 当日日期 */

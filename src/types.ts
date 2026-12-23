@@ -667,6 +667,50 @@ export interface DailyClearingSummary {
 }
 
 /** 月结算筛选合计：调控电量与各项收益为千分位字符串 */
+/** 监测图表纵轴刻度：max 为由数据推导的轴上限，ticks 自上而下排列 */
+export interface MonitoringAxisScale {
+  max: number;
+  ticks: number[];
+}
+
+/** 实时监测页筛选后故障告警汇总 */
+export interface FilteredAlarmSummary {
+  count: number;
+  unresolved: number;
+  severe: number;
+}
+
+/** 能耗监测页筛选后明细汇总：负荷与累计用能为千分位字符串 */
+export interface EnergyRecordSummary {
+  count: number;
+  realtimeLoad: string;
+  accumulatedKWh: string;
+  warningCount: number;
+}
+
+/** 能耗监测页筛选后设备能效汇总 */
+export interface EquipmentEfficiencySummary {
+  count: number;
+  warningCount: number;
+  avgHealth: number;
+}
+
+/** 发电监测页功率曲线与预估收益汇总 */
+export interface GenerationCurveSummary {
+  peakPower: number;
+  peakHour: string;
+  totalRevenue: number;
+  peakRevenue: number;
+}
+
+/** 发电监测页筛选后逆变器汇总：activePower 为实时功率合计（kW，千分位字符串） */
+export interface InverterFilterSummary {
+  count: number;
+  abnormal: number;
+  normal: number;
+  activePower: string;
+}
+
 export interface MonthlySettlementSummary {
   count: number;
   energy: string;

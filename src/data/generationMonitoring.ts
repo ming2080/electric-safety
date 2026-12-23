@@ -4,7 +4,9 @@ import {
   GenerationPeriodStat,
   GenerationSummaryCard,
   GenerationZoneGroup,
-  GenerationZoneInfo
+  GenerationZoneInfo,
+  GenerationCurveSummary,
+  InverterFilterSummary
 } from '../types';
 
 /** 监测综合信息：6 张汇总卡 */
@@ -171,6 +173,33 @@ export const GENERATION_ABNORMAL_INVERTERS: GenerationInverter[] = [
   { status: '正常', sn: '6T2339045937', name: 'INV-6T2339045937', rated: '40.000 kW', active: '8.804 kW', daily: '23.57 kWh', total: '4.2万kWh' },
   { status: '正常', sn: 'TA2350054328', name: 'INV-TA2350054328', rated: '40.000 kW', active: '8.804 kW', daily: '31.57 kWh', total: '4.2万kWh' }
 ];
+
+/** 发电曲线与收益汇总：峰值功率及其时段、收益合计与峰值由逐时数据推导 */
+export function summarizeGenerationCurve(
+  hours: string[],
+  power: number[],
+  revenue: number[]
+): GenerationCurveSummary {
+  const peakPower = power.length ? Math.max(...power) : 0;
+  return {
+    peakPower,
+    peakHour: hours[power.indexOf(peakPower)] ?? '',
+    totalRevenue: revenue.reduce((s, v) => s + v, 0),
+    peakRevenue: revenue.length ? Math.max(...revenue) : 0
+  };
+}
+
+/** 筛选后逆变器汇总：台数、异常数与实时功率合计随状态/关键字筛选联动 */
+export function summarizeFilteredInverters(inverters: GenerationInverter[]): InverterFilterSummary {
+  const abnormal = inverters.filter((inv) => inv.status === '异常').length;
+  const active = inverters.reduce((s, inv) => s + (parseFloat(inv.active) || 0), 0);
+  return {
+    count: inverters.length,
+    abnormal,
+    normal: inverters.length - abnormal,
+    activePower: active.toLocaleString('zh-CN', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+  };
+}
 
 export interface GenerationInverterSummary {
   /** 逆变器总数 */

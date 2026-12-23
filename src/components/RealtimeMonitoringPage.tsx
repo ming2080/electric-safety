@@ -28,8 +28,12 @@ import {
   PANORAMA_TRANSFORMERS,
   REALTIME_ALARMS,
   REALTIME_LOAD_DATA,
+  summarizeFilteredAlarms,
   summarizeRealtimeMonitoring
 } from '../data/realtimeMonitoring';
+import { buildFilterOptions, matchesFilter } from '../data/filterOptions';
+import { matchesKeyword, monitoringAxisScale } from '../data/monitoringHelpers';
+import { FilterSelect } from './FilterSelect';
 import { PanoramaBuilding, RealtimeAlarm } from '../types';
 
 interface RealtimeMonitoringPageProps {
@@ -43,6 +47,9 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
   const [selectedBuilding, setSelectedBuilding] = useState<PanoramaBuilding | null>(null);
   const [selectedAlarm, setSelectedAlarm] = useState<RealtimeAlarm | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [alarmLevel, setAlarmLevel] = useState('全部');
+  const [alarmStatus, setAlarmStatus] = useState('全部');
+  const [alarmKeyword, setAlarmKeyword] = useState('');
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -60,7 +67,23 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
   const alarmList = REALTIME_ALARMS;
 
   // 图例与告警面板的统计数字由数据实时汇总
-  const monitoringSummary = summarizeRealtimeMonitoring(buildings, transformers, alarmList);
+  const monitoringSummary = summarizeRealtimeMonitoring(buildings, transformers, alarmList, facilities);
+  // 告警级别/状态选项由数据去重带计数，筛选后列表与计数联动
+  const alarmLevelOptions = buildFilterOptions(alarmList, (a) => a.level, '全部级别');
+  const alarmStatusOptions = buildFilterOptions(alarmList, (a) => a.status, '全部状态');
+  const filteredAlarms = alarmList.filter(
+    (a) =>
+      matchesFilter(alarmLevel, a.level) &&
+      matchesFilter(alarmStatus, a.status) &&
+      matchesKeyword([a.id, a.device, a.detail], alarmKeyword)
+  );
+  const filteredAlarmSummary = summarizeFilteredAlarms(filteredAlarms);
+  // 两张图纵轴上限与刻度由数据峰值推导，不再写死 1000 / 400
+  const consumptionAxis = monitoringAxisScale(
+    hourlyConsumptionData.flatMap((d) => [d.today, d.tomorrow]),
+    200
+  );
+  const loadAxis = monitoringAxisScale(realTimeLoadData.flatMap((d) => [d.today, d.tomorrow]), 100);
 
   return (
     <div className="space-y-4 text-white font-sans animate-fadeIn">
@@ -301,12 +324,9 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
           <div className="h-44 bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/80 flex items-end justify-between gap-1 relative overflow-x-auto">
             {/* Horizontal Grid lines */}
             <div className="absolute inset-x-2 inset-y-2 flex flex-col justify-between pointer-events-none text-[8px] font-mono text-slate-600">
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>1000</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>800</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>600</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>400</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>200</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>0</span></div>
+              {consumptionAxis.ticks.map((tick) => (
+                <div key={tick} className="border-b border-slate-800/60 w-full flex justify-between"><span>{tick}</span></div>
+              ))}
             </div>
 
             {/* Bars for each hour */}
@@ -315,12 +335,12 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
                 <div className="w-full flex items-end justify-center gap-0.5 h-32">
                   {/* Today Cyan Bar */}
                   <div
-                    style={{ height: `${(d.today / 1000) * 100}%` }}
+                    style={{ height: `${(d.today / consumptionAxis.max) * 100}%` }}
                     className="w-1.5 sm:w-2 bg-gradient-to-t from-cyan-600 to-cyan-300 rounded-t shadow-[0_0_4px_#22d3ee] group-hover:brightness-125 transition-all"
                   ></div>
                   {/* Tomorrow Yellow Bar */}
                   <div
-                    style={{ height: `${(d.tomorrow / 1000) * 100}%` }}
+                    style={{ height: `${(d.tomorrow / consumptionAxis.max) * 100}%` }}
                     className="w-1.5 sm:w-2 bg-gradient-to-t from-amber-500 to-yellow-300 rounded-t shadow-[0_0_4px_#facc15] group-hover:brightness-125 transition-all"
                   ></div>
                 </div>
@@ -350,11 +370,9 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
           {/* SVG Line Canvas */}
           <div className="h-44 bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/80 relative">
             <div className="absolute inset-x-2 inset-y-2 flex flex-col justify-between pointer-events-none text-[8px] font-mono text-slate-600">
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>400</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>300</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>200</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>100</span></div>
-              <div className="border-b border-slate-800/60 w-full flex justify-between"><span>0</span></div>
+              {loadAxis.ticks.map((tick) => (
+                <div key={tick} className="border-b border-slate-800/60 w-full flex justify-between"><span>{tick}</span></div>
+              ))}
             </div>
 
             <svg className="w-full h-32 overflow-visible" viewBox="0 0 400 120" preserveAspectRatio="none">
@@ -362,7 +380,7 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
               {(() => {
                 const pts = realTimeLoadData.map((d, i) => {
                   const x = (i / (realTimeLoadData.length - 1)) * 380 + 10;
-                  const y = 115 - (d.today / 400) * 105;
+                  const y = 115 - (d.today / loadAxis.max) * 105;
                   return `${x},${y}`;
                 });
                 return <path d={`M ${pts.join(' L ')}`} fill="none" stroke="#22d3ee" strokeWidth="2.5" className="filter drop-shadow-[0_0_6px_#22d3ee]" />;
@@ -372,7 +390,7 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
               {(() => {
                 const pts = realTimeLoadData.map((d, i) => {
                   const x = (i / (realTimeLoadData.length - 1)) * 380 + 10;
-                  const y = 115 - (d.tomorrow / 400) * 105;
+                  const y = 115 - (d.tomorrow / loadAxis.max) * 105;
                   return `${x},${y}`;
                 });
                 return <path d={`M ${pts.join(' L ')}`} fill="none" stroke="#f59e0b" strokeWidth="2.5" className="filter drop-shadow-[0_0_6px_#f59e0b]" />;
@@ -398,12 +416,26 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
             <div className="px-3 py-0.5 bg-blue-900/60 text-cyan-200 border border-blue-500/50 rounded-lg text-xs font-black tracking-wide">
               故障告警
             </div>
-            <span className="text-[10px] text-amber-400 font-mono">时间降序 ↓ · 未处置 {monitoringSummary.unresolvedAlarms} 条 / 共 {monitoringSummary.alarmTotal} 条</span>
+            <span className="text-[10px] text-amber-400 font-mono">时间降序 ↓ · 筛选 {filteredAlarmSummary.count} 条（未处置 {filteredAlarmSummary.unresolved} · 严重 {filteredAlarmSummary.severe}）/ 共 {monitoringSummary.alarmTotal} 条</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterSelect value={alarmLevel} onChange={setAlarmLevel} options={alarmLevelOptions} />
+            <FilterSelect value={alarmStatus} onChange={setAlarmStatus} options={alarmStatusOptions} />
+            <input
+              type="text"
+              placeholder="搜设备/编号..."
+              value={alarmKeyword}
+              onChange={(e) => setAlarmKeyword(e.target.value)}
+              className="flex-1 min-w-[110px] bg-slate-950 border border-slate-800 text-slate-200 placeholder-slate-500 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
+            />
           </div>
 
           {/* Alarm Rows matching screenshot */}
           <div className="h-44 bg-slate-950/70 rounded-xl p-2 border border-slate-800/80 overflow-y-auto space-y-1.5 font-mono text-xs">
-            {alarmList.map((al) => (
+            {filteredAlarms.length === 0 && (
+              <div className="p-3 text-center text-slate-500">无符合筛选条件的告警</div>
+            )}
+            {filteredAlarms.map((al) => (
               <div
                 key={al.id}
                 onClick={() => setSelectedAlarm(al)}
@@ -460,7 +492,7 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
           </div>
           <h3 className="text-lg font-bold text-white">储能电站实时运行监测</h3>
           <p className="text-slate-400 text-xs font-mono max-w-lg mx-auto">
-            1#~4# 磷酸铁锂储能仓运行正常 · 总储能容量 2.5 MWh · 当前综合 SOC 84.5% · 处于平段待机/峰段顶峰支撑模式
+            全景图 {monitoringSummary.storageFacilities} 座储能站磷酸铁锂储能仓运行正常 · 总储能容量 2.5 MWh · 当前综合 SOC 84.5% · 处于平段待机/峰段顶峰支撑模式
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <button
@@ -487,7 +519,7 @@ export const RealtimeMonitoringPage: React.FC<RealtimeMonitoringPageProps> = ({ 
           </div>
           <h3 className="text-lg font-bold text-white">充电资源实时监测</h3>
           <p className="text-slate-400 text-xs font-mono max-w-lg mx-auto">
-            1#~3# 园区智能充电站 · 24把直流快充枪运行正常 · 实时充电总功率 640.0 kW · 动态有序充电负荷柔性平抑中
+            全景图 {monitoringSummary.chargingFacilities} 座园区智能充电站 · 直流快充枪运行正常 · 实时充电总功率 640.0 kW · 动态有序充电负荷柔性平抑中
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <button

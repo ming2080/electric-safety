@@ -5,7 +5,8 @@ import {
   PanoramaTransformer,
   RealtimeAlarm,
   RealtimeAlarmLevel,
-  RealtimeLoadPoint
+  RealtimeLoadPoint,
+  FilteredAlarmSummary
 } from '../types';
 
 /** 全景图上的建筑点位数据 */
@@ -251,6 +252,8 @@ export interface RealtimeMonitoringSummary {
   warningTransformers: number;
   alarmTotal: number;
   unresolvedAlarms: number;
+  storageFacilities: number;
+  chargingFacilities: number;
   byLevel: Record<RealtimeAlarmLevel, number>;
 }
 
@@ -258,7 +261,8 @@ export interface RealtimeMonitoringSummary {
 export function summarizeRealtimeMonitoring(
   buildings: PanoramaBuilding[],
   transformers: PanoramaTransformer[],
-  alarms: RealtimeAlarm[]
+  alarms: RealtimeAlarm[],
+  facilities: PanoramaFacility[] = []
 ): RealtimeMonitoringSummary {
   const byLevel: Record<RealtimeAlarmLevel, number> = { '紧急': 0, '严重': 0, '一般': 0 };
   let unresolvedAlarms = 0;
@@ -272,6 +276,17 @@ export function summarizeRealtimeMonitoring(
     warningTransformers: transformers.filter((t) => t.isWarning).length,
     alarmTotal: alarms.length,
     unresolvedAlarms,
+    storageFacilities: facilities.filter((f) => f.type === 'storage').length,
+    chargingFacilities: facilities.filter((f) => f.type === 'charging').length,
     byLevel
+  };
+}
+
+/** 筛选后故障告警汇总：告警面板计数随级别/状态/关键字筛选实时联动 */
+export function summarizeFilteredAlarms(alarms: RealtimeAlarm[]): FilteredAlarmSummary {
+  return {
+    count: alarms.length,
+    unresolved: alarms.filter((a) => a.status === '未处置').length,
+    severe: alarms.filter((a) => a.level === '严重').length
   };
 }

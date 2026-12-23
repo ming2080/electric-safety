@@ -33,8 +33,13 @@ import {
   GENERATION_SUMMARY_CARDS,
   GENERATION_ZONE_GROUPS,
   GENERATION_ZONE_INFO,
+  summarizeFilteredInverters,
+  summarizeGenerationCurve,
   summarizeGenerationInverters
 } from '../data/generationMonitoring';
+import { buildFilterOptions, matchesFilter } from '../data/filterOptions';
+import { matchesKeyword, monitoringAxisScale } from '../data/monitoringHelpers';
+import { FilterSelect } from './FilterSelect';
 
 interface GenerationMonitoringViewProps {
   plantName: string;
@@ -49,6 +54,8 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
   const [selectedDate, setSelectedDate] = useState<string>('2026-10-16');
   const [timeRangeType, setTimeRangeType] = useState<'day' | 'month' | 'year' | 'total'>('day');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [inverterStatus, setInverterStatus] = useState('全部');
+  const [inverterKeyword, setInverterKeyword] = useState('');
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -63,9 +70,19 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
   const hoursList = GENERATION_HOURS;
   const powerCurveData = GENERATION_POWER_CURVE;
   const revenueBarData = GENERATION_REVENUE_BARS;
-  const normalInverters = GENERATION_NORMAL_INVERTERS;
-  const abnormalInverters = GENERATION_ABNORMAL_INVERTERS;
-  const inverterSummary = summarizeGenerationInverters([...normalInverters, ...abnormalInverters]);
+  const allInverters = [...GENERATION_NORMAL_INVERTERS, ...GENERATION_ABNORMAL_INVERTERS];
+  // 逆变器状态选项由遥测数据去重带计数，关键字可搜 SN/名称，两组表与汇总联动筛选
+  const inverterStatusOptions = buildFilterOptions(allInverters, (inv) => inv.status, '全部状态');
+  const matchesInverter = (inv: (typeof allInverters)[number]) =>
+    matchesFilter(inverterStatus, inv.status) && matchesKeyword([inv.sn, inv.name], inverterKeyword);
+  const normalInverters = GENERATION_NORMAL_INVERTERS.filter(matchesInverter);
+  const abnormalInverters = GENERATION_ABNORMAL_INVERTERS.filter(matchesInverter);
+  const inverterSummary = summarizeGenerationInverters(allInverters);
+  const filteredInverterSummary = summarizeFilteredInverters([...normalInverters, ...abnormalInverters]);
+  // 发电曲线/收益柱纵轴上限由逐时数据推导，峰值与合计汇总随数据联动
+  const curveSummary = summarizeGenerationCurve(hoursList, powerCurveData, revenueBarData);
+  const powerAxis = monitoringAxisScale(powerCurveData, 200);
+  const revenueAxis = monitoringAxisScale(revenueBarData, 100);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -135,6 +152,7 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
                   <span className="flex items-center gap-2">
                     {group.icon === 'sun' ? <Sun className={`w-3.5 h-3.5 ${group.iconColorClass}`} /> : <Activity className={`w-3.5 h-3.5 ${group.iconColorClass}`} />}
                     {group.name}
+                    <span className="text-[10px] text-slate-500">{group.zones.length} 个区域</span>
                   </span>
                   {treeExpanded[group.id] ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                 </button>
@@ -248,7 +266,9 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
             
             {/* Chart 1: 发电量 (kW/h) Curve */}
             <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-              <div className="text-cyan-300 font-bold text-xs">发电量 (kW/h)</div>
+              <div className="text-cyan-300 font-bold text-xs">
+                发电量 (kW/h) <span className="text-slate-400 font-normal">峰值 {curveSummary.peakPower} · {curveSummary.peakHour} · 纵轴上限 {powerAxis.max}</span>
+              </div>
               <div className="h-44 w-full relative pt-2 px-1 border-b border-slate-800 pb-2">
                 <svg className="w-full h-32 overflow-visible" viewBox="0 0 600 120" preserveAspectRatio="none">
                   <defs>
@@ -258,11 +278,11 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
                     </linearGradient>
                   </defs>
                   <path 
-                    d={`M 0 120 ${powerCurveData.map((val, i) => `L ${(i / (powerCurveData.length - 1)) * 600} ${110 - (val / 1000) * 100}`).join(' ')} L 600 120 Z`} 
+                    d={`M 0 120 ${powerCurveData.map((val, i) => `L ${(i / (powerCurveData.length - 1)) * 600} ${110 - (val / powerAxis.max) * 100}`).join(' ')} L 600 120 Z`} 
                     fill="url(#genGrad)" 
                   />
                   <path 
-                    d={`M ${powerCurveData.map((val, i) => `${(i / (powerCurveData.length - 1)) * 600},${110 - (val / 1000) * 100}`).join(' L ')}`} 
+                    d={`M ${powerCurveData.map((val, i) => `${(i / (powerCurveData.length - 1)) * 600},${110 - (val / powerAxis.max) * 100}`).join(' L ')}`} 
                     fill="none" 
                     stroke="#f59e0b" 
                     strokeWidth="2.5" 
@@ -276,10 +296,12 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
 
             {/* Chart 2: 预估收益 (元) Column Bar Chart */}
             <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-              <div className="text-amber-300 font-bold text-xs">预估收益 (元)</div>
+              <div className="text-amber-300 font-bold text-xs">
+                预估收益 (元) <span className="text-slate-400 font-normal">合计 {curveSummary.totalRevenue.toLocaleString('zh-CN')} 元 · 峰值 {curveSummary.peakRevenue} 元</span>
+              </div>
               <div className="h-44 w-full flex items-end justify-between gap-1 pt-2 px-1 border-b border-slate-800 pb-2">
                 {revenueBarData.map((val, idx) => {
-                  const hPct = Math.min(100, Math.max(10, (val / 700) * 100));
+                  const hPct = Math.min(100, Math.max(10, (val / revenueAxis.max) * 100));
                   return (
                     <div key={idx} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group">
                       <div style={{ height: `${hPct}%` }} className="w-full bg-gradient-to-t from-cyan-600 to-cyan-300 rounded-t shadow"></div>
@@ -300,14 +322,27 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
             <span className="w-2 h-4 bg-amber-400 rounded-full shadow-[0_0_10px_#f59e0b]"></span>
             <h3 className="font-bold text-white text-sm font-sans tracking-wide">设备发电监测 (按近期时间降序排列)</h3>
           </div>
-          <span className="text-[11px] text-slate-400">逆变器群实时遥测状态监控 · 共 {inverterSummary.total} 台 · {inverterSummary.abnormalCount} 台异常</span>
+          <span className="text-[11px] text-slate-400">
+            逆变器群实时遥测状态监控 · 共 {inverterSummary.total} 台 · {inverterSummary.abnormalCount} 台异常 ·
+            筛选 {filteredInverterSummary.count} 台（异常 {filteredInverterSummary.abnormal}）· 实时功率合计 {filteredInverterSummary.activePower} kW
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterSelect value={inverterStatus} onChange={setInverterStatus} options={inverterStatusOptions} />
+          <input
+            type="text"
+            placeholder="搜逆变器 SN/名称..."
+            value={inverterKeyword}
+            onChange={(e) => setInverterKeyword(e.target.value)}
+            className="bg-slate-950 border border-slate-800 text-slate-200 placeholder-slate-500 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400 w-52"
+          />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Table 1: Normal Inverter Group */}
           <div className="bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
             <div className="bg-slate-900 px-4 py-2.5 border-b border-slate-800 text-xs font-bold text-cyan-300 flex items-center justify-between">
-              <span>主路正常并网逆变器组</span>
+              <span>主路正常并网逆变器组 ({normalInverters.length} 台)</span>
               <span className="text-[10px] text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded">● 运行正常</span>
             </div>
             <div className="overflow-x-auto">
@@ -343,7 +378,7 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
           {/* Table 2: Abnormal / Other Inverter Group */}
           <div className="bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
             <div className="bg-slate-900 px-4 py-2.5 border-b border-slate-800 text-xs font-bold text-amber-300 flex items-center justify-between">
-              <span>支路告警或降额运行逆变器组</span>
+              <span>支路告警或降额运行逆变器组 ({abnormalInverters.length} 台)</span>
               <span className="text-[10px] text-amber-400 bg-amber-950 px-2 py-0.5 rounded">● 注意监控</span>
             </div>
             <div className="overflow-x-auto">

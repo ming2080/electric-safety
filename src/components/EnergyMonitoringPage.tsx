@@ -7,10 +7,15 @@ import {
   ENERGY_TREND_YEAR,
   ENERGY_WARNING_MONITOR,
   EQUIPMENT_EFFICIENCY_LIST,
+  summarizeEnergyRecords,
   summarizeEnergyWarnings,
+  summarizeEquipmentEfficiency,
   tariffDonutSegments,
   valleyTariffPct
 } from '../data/energyMonitoring';
+import { buildFilterOptions, matchesFilter } from '../data/filterOptions';
+import { matchesKeyword, monitoringAxisScale } from '../data/monitoringHelpers';
+import { FilterSelect } from './FilterSelect';
 import { EnergyMonitoringRecord } from '../types';
 import {
   Activity,
@@ -44,8 +49,8 @@ interface EnergyMonitoringProps {
 export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantName }) => {
   // Filters & State
   const [timeGranularity, setTimeGranularity] = useState<'day' | 'month' | 'year'>('day');
-  const [selectedMedium, setSelectedMedium] = useState<'all' | 'electricity' | 'cooling' | 'pv_self' | 'storage'>('all');
-  const [selectedDeviceType, setSelectedDeviceType] = useState<'all' | 'chiller' | 'compressor' | 'pcs' | 'pv_inv' | 'charger'>('all');
+  const [recordType, setRecordType] = useState('全部');
+  const [equipmentCategory, setEquipmentCategory] = useState('全部');
   const [warningFilter, setWarningFilter] = useState<'all' | 'critical' | 'moderate' | 'mild'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -61,25 +66,36 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
 
   const monitoringRecords = ENERGY_MONITORING_RECORDS;
 
+  // 能耗类型选项由明细数据去重带计数，关键字可搜回路/类型/编号/状态/预警
+  const recordTypeOptions = buildFilterOptions(monitoringRecords, (r) => r.type, '全部类型');
   const filteredRecords = monitoringRecords.filter(r => {
     if (warningFilter === 'critical' && r.statusType !== 'critical') return false;
     if (warningFilter === 'moderate' && r.statusType !== 'warning') return false;
     if (warningFilter === 'mild' && r.statusType !== 'mild_alert') return false;
-    if (searchTerm) {
-      const q = searchTerm.toLowerCase();
-      return r.circuit.toLowerCase().includes(q) || r.type.toLowerCase().includes(q) || r.id.toLowerCase().includes(q);
-    }
-    return true;
+    if (!matchesFilter(recordType, r.type)) return false;
+    return matchesKeyword([r.circuit, r.type, r.id, r.status, r.warning], searchTerm);
   });
+  const recordSummary = summarizeEnergyRecords(filteredRecords);
+  const warningCounts = {
+    all: monitoringRecords.length,
+    moderate: monitoringRecords.filter((r) => r.statusType === 'warning').length,
+    mild: monitoringRecords.filter((r) => r.statusType === 'mild_alert').length
+  };
 
   const trendDataDay = ENERGY_TREND_DAY;
   const trendDataMonth = ENERGY_TREND_MONTH;
   const trendDataYear = ENERGY_TREND_YEAR;
 
   const activeTrendData = timeGranularity === 'day' ? trendDataDay : timeGranularity === 'month' ? trendDataMonth : trendDataYear;
-  const maxTrendVal = Math.max(...activeTrendData.map(d => Math.max(d.load, d.baseline))) * 1.15;
+  // 趋势图纵轴上限与刻度由当前粒度数据峰值推导，不再写死 5000
+  const trendAxis = monitoringAxisScale(activeTrendData.flatMap(d => [d.load, d.baseline]), 1000);
+  const maxTrendVal = trendAxis.max;
 
-  const equipmentEfficiencyList = EQUIPMENT_EFFICIENCY_LIST;
+  const equipmentCategoryOptions = buildFilterOptions(EQUIPMENT_EFFICIENCY_LIST, (e) => e.category, '全部类别');
+  const equipmentEfficiencyList = EQUIPMENT_EFFICIENCY_LIST.filter((e) =>
+    matchesFilter(equipmentCategory, e.category)
+  );
+  const equipmentSummary = summarizeEquipmentEfficiency(equipmentEfficiencyList);
 
   const warningMonitorData = ENERGY_WARNING_MONITOR;
 
@@ -87,6 +103,9 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
   const warningSummary = summarizeEnergyWarnings(warningMonitorData);
   const donutSegments = tariffDonutSegments(tariffStructure);
   const valleyPct = valleyTariffPct(tariffStructure);
+  // 预警柱图归一化上限由近 7 日数据推导，不再写死 6 次 / 150 kWh
+  const maxWarningEvents = Math.max(1, ...warningMonitorData.map((d) => d.critical + d.moderate + d.mild));
+  const maxWarningOverload = Math.max(1, ...warningMonitorData.map((d) => d.totalOverloadKWh));
 
   return (
     <div className="space-y-6 text-white font-sans animate-fadeIn">
@@ -300,7 +319,7 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
           <div className="relative w-full h-64 bg-slate-950/70 rounded-xl p-3 border border-slate-800/80">
             {/* Background Grid Lines & Y-Axis Labels */}
             <div className="absolute inset-x-8 inset-y-6 flex flex-col justify-between pointer-events-none text-[10px] font-mono text-slate-500">
-              {[5000, 4000, 3000, 2000, 1000, 0].map(v => (
+              {trendAxis.ticks.map(v => (
                 <div key={v} className="flex items-center w-full">
                   <span className="w-10 text-right pr-2 text-slate-500">{v}</span>
                   <div className="flex-1 border-b border-slate-800/60"></div>
@@ -472,6 +491,10 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
               <h3 className="font-extrabold text-sm text-white">设备能效监测</h3>
             </div>
 
+            <FilterSelect value={equipmentCategory} onChange={setEquipmentCategory} options={equipmentCategoryOptions} />
+            <span className="text-[11px] text-slate-400 font-mono">
+              {equipmentSummary.count} 台 · 能效关注 {equipmentSummary.warningCount} 台 · 平均健康度 {equipmentSummary.avgHealth}%
+            </span>
             {/* Toggle metric modes */}
             <div className="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-[11px] font-mono">
               <button
@@ -497,6 +520,9 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
 
           {/* 3D-styled Glowing Bar Blocks */}
           <div className="space-y-3.5">
+            {equipmentEfficiencyList.length === 0 && (
+              <div className="p-3 text-center text-slate-500 text-xs font-mono">无符合分类的设备</div>
+            )}
             {equipmentEfficiencyList.map((eq, i) => {
               const displayVal =
                 efficiencyMetricMode === 'cop' ? eq.cop :
@@ -606,8 +632,8 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
               {warningMonitorData.map((d, i) => {
                 const totalEvents = d.critical + d.moderate + d.mild;
                 const barHeight = warningMetricMode === 'count'
-                  ? Math.min(100, (totalEvents / 6) * 100)
-                  : Math.min(100, (d.totalOverloadKWh / 150) * 100);
+                  ? Math.min(100, (totalEvents / maxWarningEvents) * 100)
+                  : Math.min(100, (d.totalOverloadKWh / maxWarningOverload) * 100);
 
                 return (
                   <div key={i} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
@@ -683,24 +709,25 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
               />
             </div>
 
+            <FilterSelect value={recordType} onChange={setRecordType} options={recordTypeOptions} />
             <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
               <button
                 onClick={() => setWarningFilter('all')}
                 className={`px-2.5 py-1 rounded-lg cursor-pointer ${warningFilter === 'all' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-400'}`}
               >
-                全部
+                全部 ({warningCounts.all})
               </button>
               <button
                 onClick={() => setWarningFilter('moderate')}
                 className={`px-2.5 py-1 rounded-lg cursor-pointer ${warningFilter === 'moderate' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400'}`}
               >
-                高负荷/预警
+                高负荷/预警 ({warningCounts.moderate})
               </button>
               <button
                 onClick={() => setWarningFilter('mild')}
                 className={`px-2.5 py-1 rounded-lg cursor-pointer ${warningFilter === 'mild' ? 'bg-blue-500 text-white font-bold' : 'text-slate-400'}`}
               >
-                能效关注
+                能效关注 ({warningCounts.mild})
               </button>
             </div>
           </div>
@@ -724,6 +751,9 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
+              {filteredRecords.length === 0 && (
+                <tr><td colSpan={10} className="p-4 text-center text-slate-500">无符合筛选条件的监测记录</td></tr>
+              )}
               {filteredRecords.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-800/40 transition-colors">
                   <td className="p-3 text-amber-300 font-bold flex items-center gap-1.5">
@@ -766,7 +796,10 @@ export const EnergyMonitoringPage: React.FC<EnergyMonitoringProps> = ({ plantNam
 
         {/* Table Footer */}
         <div className="flex items-center justify-between text-xs font-mono text-slate-400 border-t border-slate-800/80 pt-3">
-          <span>显示近期 10 条最新监测快照 (已按时间降序实时排序)</span>
+          <span>
+            筛选 {recordSummary.count} / 共 {monitoringRecords.length} 条 · 负荷合计 {recordSummary.realtimeLoad} kW ·
+            累计用能 {recordSummary.accumulatedKWh} kWh · 预警 {recordSummary.warningCount} 条 (已按时间降序)
+          </span>
           <div className="flex items-center gap-2">
             <button className="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 hover:text-white cursor-pointer">
               上一页
