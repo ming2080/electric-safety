@@ -23,7 +23,27 @@ export const LOGIN_ERROR_MESSAGE = '用户名或密码错误，请检查输入';
 
 /** 根据账号名查找演示账号，未命中返回 null */
 export function findDemoAccount(username: string): DemoAccount | null {
-  return DEMO_ACCOUNTS.find((account) => account.username === username) ?? null;
+  const normalized = username.trim().toLowerCase();
+  return DEMO_ACCOUNTS.find((account) => account.username === normalized) ?? null;
+}
+
+/** 校验演示账号与密码，两者都命中才返回账号 */
+export function authenticateDemoAccount(username: string, password: string): DemoAccount | null {
+  const account = findDemoAccount(username);
+  return account && account.password === password ? account : null;
+}
+
+/** 输入账号时实时提示将以何种角色登录，未命中返回空串 */
+export function getMatchedRoleHint(username: string): string {
+  const account = findDemoAccount(username);
+  return account ? `将以「${account.roleLabel}」角色登录` : '';
+}
+
+/** 演示账号按角色去重计数汇总 */
+export function summarizeDemoRoles(): Array<{ roleLabel: string; count: number }> {
+  const counts = new Map<string, number>();
+  DEMO_ACCOUNTS.forEach((account) => counts.set(account.roleLabel, (counts.get(account.roleLabel) ?? 0) + 1));
+  return [...counts.entries()].map(([roleLabel, count]) => ({ roleLabel, count }));
 }
 
 /** 账号输入框旁的角色代码提示，由演示账号列表推导 */

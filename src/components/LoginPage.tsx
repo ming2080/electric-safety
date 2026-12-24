@@ -6,9 +6,11 @@ import { UserRole } from '../types';
 import {
   DEFAULT_DEMO_ACCOUNT,
   LOGIN_ERROR_MESSAGE,
-  findDemoAccount,
+  authenticateDemoAccount,
   getDemoPasswordHint,
+  getMatchedRoleHint,
   getRoleCodesHint,
+  summarizeDemoRoles,
 } from '../data/loginAccounts';
 
 interface LoginPageProps {
@@ -30,7 +32,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
     setTimeout(() => {
       setIsLoading(false);
-      const account = findDemoAccount(username);
+      const account = authenticateDemoAccount(username, password);
       if (account) {
         onLogin(account.role);
       } else {
@@ -341,6 +343,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                   required
                 />
               </div>
+              {getMatchedRoleHint(username) && (
+                <p className="text-[11px] text-cyan-300">{getMatchedRoleHint(username)}</p>
+              )}
             </div>
 
             {/* Password Field */}
@@ -408,6 +413,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
             </button>
           </form>
 
+          <p className="text-[11px] text-slate-500 text-center">
+            演示账号共 {summarizeDemoRoles().reduce((sum, item) => sum + item.count, 0)} 个：
+            {summarizeDemoRoles().map((item) => `${item.roleLabel} ${item.count}`).join(' · ')}
+          </p>
 
         </div>
       </div>

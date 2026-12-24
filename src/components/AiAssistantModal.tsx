@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Bot, Sparkles, Send, ShieldAlert, Cpu } from 'lucide-react';
 import { HazardItem } from '../types';
-import { AI_ASSISTANT_CONFIG, AI_QUICK_PROMPTS, buildHazardContext } from '../data/aiAssistant';
+import { AI_ASSISTANT_CONFIG, AI_QUICK_PROMPTS, buildHazardContext, summarizeHazardRisk } from '../data/aiAssistant';
 
 interface AiAssistantModalProps {
   hazards: HazardItem[];
@@ -51,6 +51,7 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
   };
 
   const quickPrompts = AI_QUICK_PROMPTS;
+  const riskSummary = summarizeHazardRisk(hazards);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
@@ -77,6 +78,14 @@ export const AiAssistantModal: React.FC<AiAssistantModalProps> = ({ hazards, onC
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* 隐患风险概览：由隐患数据汇总推导 */}
+        <div className="px-6 py-2.5 bg-slate-900/80 border-b border-slate-800 flex items-center gap-2 flex-wrap text-[11px]">
+          <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">隐患总数 {riskSummary.total}</span>
+          <span className="px-2 py-0.5 rounded-full bg-red-950/70 border border-red-500/40 text-red-300">重大隐患 {riskSummary.highRisk}（{riskSummary.highRiskRatio}%）</span>
+          <span className="px-2 py-0.5 rounded-full bg-amber-950/70 border border-amber-500/40 text-amber-300">未闭环 {riskSummary.open}</span>
+          <span className="px-2 py-0.5 rounded-full bg-orange-950/70 border border-orange-500/40 text-orange-300">已逾期 {riskSummary.overdue}</span>
         </div>
 
         {/* Chat Messages */}

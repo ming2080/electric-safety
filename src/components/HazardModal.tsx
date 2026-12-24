@@ -6,6 +6,8 @@ import {
   HAZARD_LEVEL_OPTIONS,
   HAZARD_STATUS_OPTIONS,
   VOLTAGE_LEVEL_OPTIONS,
+  getDeadlineHint,
+  validateHazardForm,
 } from '../data/hazardForm';
 
 interface HazardModalProps {
@@ -25,22 +27,29 @@ export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSav
   const [department, setDepartment] = useState(hazard?.department || DEFAULT_NEW_HAZARD.department);
   const [description, setDescription] = useState(hazard?.description || '');
   const [aiSuggestion, setAiSuggestion] = useState(hazard?.aiSuggestion || '');
+  const [formError, setFormError] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const error = validateHazardForm({ title, station, deadline, responsiblePerson, department, description });
+    if (error) {
+      setFormError(error);
+      return;
+    }
+    setFormError('');
     const newHazard: HazardItem = {
       id: hazard?.id || `h-${Date.now()}`,
       code: hazard?.code || `HD-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      title,
-      station,
+      title: title.trim(),
+      station: station.trim(),
       voltageLevel,
       level,
       status,
       discoveredDate: hazard?.discoveredDate || new Date().toISOString().split('T')[0],
       deadline,
-      responsiblePerson,
-      department,
-      description,
+      responsiblePerson: responsiblePerson.trim(),
+      department: department.trim(),
+      description: description.trim(),
       aiSuggestion: aiSuggestion || DEFAULT_NEW_HAZARD.aiSuggestion,
       coordinates: hazard?.coordinates || { x: Math.floor(20 + Math.random() * 60), y: Math.floor(20 + Math.random() * 60) }
     };
@@ -146,6 +155,7 @@ export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSav
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
                 required
               />
+              <p className="text-[11px] text-slate-400">{getDeadlineHint(level, deadline)}</p>
             </div>
 
             <div className="space-y-1.5">
@@ -171,7 +181,10 @@ export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSav
             </div>
 
             <div className="space-y-1.5 md:col-span-2">
-              <label className="text-xs font-medium text-cyan-300">详细现象及现场描述</label>
+              <label className="text-xs font-medium text-cyan-300 flex items-center justify-between">
+                <span>详细现象及现场描述</span>
+                <span className="text-[11px] text-slate-500">{description.trim().length} 字</span>
+              </label>
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -196,6 +209,10 @@ export const HazardModal: React.FC<HazardModalProps> = ({ hazard, onClose, onSav
               />
             </div>
           </div>
+
+          {formError && (
+            <div className="p-3 bg-red-950/70 border border-red-500/60 rounded-xl text-red-200 text-xs">{formError}</div>
+          )}
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
             <button

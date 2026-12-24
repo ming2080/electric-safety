@@ -32,3 +32,24 @@ export function buildHazardContext(hazards: HazardItem[]): {
     hazards,
   };
 }
+
+export interface HazardRiskSummary {
+  total: number;
+  highRisk: number;
+  open: number;
+  overdue: number;
+  highRiskRatio: number;
+}
+
+/** 由隐患数据汇总 AI 弹窗顶部的风险概览：总数、重大、未闭环、逾期与重大占比 */
+export function summarizeHazardRisk(hazards: HazardItem[], today = new Date()): HazardRiskSummary {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const highRisk = hazards.filter((h) => h.level === '重大隐患').length;
+  return {
+    total: hazards.length,
+    highRisk,
+    open: hazards.filter((h) => h.status !== '已闭环').length,
+    overdue: hazards.filter((h) => h.status !== '已闭环' && new Date(`${h.deadline}T00:00:00`).getTime() < start).length,
+    highRiskRatio: hazards.length ? Math.round((highRisk / hazards.length) * 100) : 0,
+  };
+}
