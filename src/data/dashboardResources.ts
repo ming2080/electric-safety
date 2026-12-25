@@ -38,11 +38,11 @@ export function summarizeGenerationResources(resources: DashboardGenerationResou
 
 /** 首页区域隐患分布基准：隐患数为所选月份为 5 月时的基准值 */
 export const DASHBOARD_REGION_BASES: DashboardRegionBase[] = [
-  { name: '西宁市', baseHazards: 412, risk: '低风险', status: '正常', x: 45, y: 35 },
-  { name: '海东市', baseHazards: 137, risk: '中风险', status: '预警', x: 62, y: 44 },
-  { name: '海西州', baseHazards: 645, risk: '高风险', status: '严控', x: 28, y: 55 },
-  { name: '海南州', baseHazards: 198, risk: '低风险', status: '正常', x: 52, y: 65 },
-  { name: '果洛州', baseHazards: 142, risk: '低风险', status: '正常', x: 68, y: 78 },
+  { name: '西宁市', baseHazards: 412, risk: '低风险', status: '正常', x: 45, y: 35, plantCount: 8, loadShare: 0.30, newHazardRate: 0.005 },
+  { name: '海东市', baseHazards: 137, risk: '中风险', status: '预警', x: 62, y: 44, plantCount: 5, loadShare: 0.16, newHazardRate: 0.007 },
+  { name: '海西州', baseHazards: 645, risk: '高风险', status: '严控', x: 28, y: 55, plantCount: 12, loadShare: 0.28, newHazardRate: 0.006 },
+  { name: '海南州', baseHazards: 198, risk: '低风险', status: '正常', x: 52, y: 65, plantCount: 6, loadShare: 0.15, newHazardRate: 0.005 },
+  { name: '果洛州', baseHazards: 142, risk: '低风险', status: '正常', x: 68, y: 78, plantCount: 4, loadShare: 0.11, newHazardRate: 0.004 },
 ];
 
 /** 首页区域隐患分布：隐患数 = 基准值 +（所选月份 - 5）× 12，随所选月份实时推导 */
@@ -54,6 +54,9 @@ export function buildDynamicRegions(monthNum: number): DashboardRegion[] {
     status: region.status,
     x: region.x,
     y: region.y,
+    plantCount: region.plantCount,
+    loadShare: region.loadShare,
+    newHazardRate: region.newHazardRate,
   }));
 }
 

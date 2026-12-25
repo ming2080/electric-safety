@@ -47,6 +47,11 @@ import {
   vppResponseChartMax,
   vppResponseRate
 } from '../data/dashboardVppResponse';
+import {
+  DASHBOARD_MONTH_OPTIONS,
+  buildRegionOperation,
+  buildTopLedData
+} from '../data/dashboardRegionOperation';
 import { HazardModal } from './HazardModal';
 import { AiAssistantModal } from './AiAssistantModal';
 import { EnergyMonitoringPage } from './EnergyMonitoringPage';
@@ -156,14 +161,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
   const currentUser = MOCK_USERS[currentUserRole] || MOCK_USERS.admin;
   const monthNum = parseInt(selectedMonth) || 10;
 
-  const topLedData = {
-    adjustable: (6200 + monthNum * 105.4).toFixed(2),
-    response: (3100 + monthNum * 85.2).toFixed(2),
-    remaining: (2700 + monthNum * 58.1).toFixed(2)
-  };
+  // 首页全省负荷三项基准抽离为数据模块，随所选月份实时推导
+  const topLedData = buildTopLedData(monthNum);
 
   // 首页区域隐患分布与资源明细出力曲线数据抽离为数据模块，页内只保留展示逻辑
   const dynamicRegions = buildDynamicRegions(monthNum);
+  // 选中区域运营概况：负荷按区域占比、新增隐患按隐患总数比例推导，随区域与月份联动
+  const selectedRegion = dynamicRegions.find((reg) => reg.name === currentRegion);
+  const regionOperation = selectedRegion
+    ? buildRegionOperation(selectedRegion, monthNum)
+    : null;
   const detailChartData = getDashboardDetailChartData(detailTimeMode);
   const detailChartSummary = summarizeDetailChart(detailTimeMode, detailChartData);
 
@@ -1531,23 +1538,25 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                       <div className="absolute left-3 top-3 z-25 space-y-2 pointer-events-none">
                         <div className="bg-slate-900/90 border border-cyan-500/40 p-2 rounded-xl shadow-lg backdrop-blur-md w-36">
                           <div className="text-[10px] text-slate-400">可调负荷 (mW)</div>
-                          <div className="text-sm font-bold text-cyan-300 font-mono tracking-wider">6284.92</div>
+                          <div className="text-sm font-bold text-cyan-300 font-mono tracking-wider">{regionOperation?.load.adjustable}</div>
                         </div>
                         <div className="bg-slate-900/90 border border-amber-500/40 p-2 rounded-xl shadow-lg backdrop-blur-md w-36">
                           <div className="text-[10px] text-slate-400">响应负荷 (mW)</div>
-                          <div className="text-sm font-bold text-amber-300 font-mono tracking-wider">3194.92</div>
+                          <div className="text-sm font-bold text-amber-300 font-mono tracking-wider">{regionOperation?.load.response}</div>
                         </div>
                         <div className="bg-slate-900/90 border border-emerald-500/40 p-2 rounded-xl shadow-lg backdrop-blur-md w-36">
                           <div className="text-[10px] text-slate-400">剩余可调 (mW)</div>
-                          <div className="text-sm font-bold text-emerald-300 font-mono tracking-wider">2793.42</div>
+                          <div className="text-sm font-bold text-emerald-300 font-mono tracking-wider">{regionOperation?.load.remaining}</div>
                         </div>
                       </div>
 
                       <div className="absolute right-4 top-4 z-25 w-60 bg-slate-900/95 border border-cyan-400 p-3 rounded-xl shadow-2xl backdrop-blur-md">
                         <div className="text-xs font-bold text-cyan-300 mb-1">📌 {currentRegion} {selectedMonth} 运营概况</div>
                         <div className="space-y-1 text-[11px] text-slate-200">
-                          <div className="flex items-center justify-between"><span>总电厂:</span><span className="font-mono text-cyan-300">5个</span></div>
-                          <div className="flex items-center justify-between"><span>新增隐患:</span><span className="font-mono text-amber-300">2个</span></div>
+                          <div className="flex items-center justify-between"><span>总电厂:</span><span className="font-mono text-cyan-300">{regionOperation?.plantCount}个</span></div>
+                          <div className="flex items-center justify-between"><span>隐患总数:</span><span className="font-mono text-amber-300">{regionOperation?.hazards}项</span></div>
+                          <div className="flex items-center justify-between"><span>新增隐患:</span><span className="font-mono text-amber-300">{regionOperation?.newHazards}个</span></div>
+                          <div className="flex items-center justify-between"><span>风险状态:</span><span className="font-mono text-cyan-300">{regionOperation?.risk} · {regionOperation?.status}</span></div>
                         </div>
                       </div>
                     </>
@@ -1555,7 +1564,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                 </div>
 
                 <div className="relative z-10 grid grid-cols-12 gap-1 mt-2 pt-2 border-t border-slate-800">
-                  {['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'].map((m) => (
+                  {DASHBOARD_MONTH_OPTIONS.map((m) => (
                     <button
                       key={m}
                       onClick={() => setSelectedMonth(m)}

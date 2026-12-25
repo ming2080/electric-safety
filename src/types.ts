@@ -572,6 +572,12 @@ export interface DashboardRegionBase {
   status: '正常' | '预警' | '严控';
   x: number;
   y: number;
+  /** 区域内电厂总数，单位：个 */
+  plantCount: number;
+  /** 区域可调负荷占全省比例，各区域合计为 1 */
+  loadShare: number;
+  /** 当月新增隐患占区域隐患总数的比例 */
+  newHazardRate: number;
 }
 
 /** 首页区域隐患分布：隐患数随所选月份实时推导 */
@@ -582,6 +588,26 @@ export interface DashboardRegion {
   status: '正常' | '预警' | '严控';
   x: number;
   y: number;
+  plantCount: number;
+  loadShare: number;
+  newHazardRate: number;
+}
+
+/** 首页地图负荷三项：可调 / 响应 / 剩余可调，单位 mW，均为两位小数字符串 */
+export interface DashboardTopLedData {
+  adjustable: string;
+  response: string;
+  remaining: string;
+}
+
+/** 首页选中区域运营概况：负荷三项由全省值按区域占比推导，新增隐患由隐患总数按比例推导 */
+export interface DashboardRegionOperation {
+  load: DashboardTopLedData;
+  plantCount: number;
+  hazards: number;
+  newHazards: number;
+  risk: DashboardRegion['risk'];
+  status: DashboardRegion['status'];
 }
 
 /** 首页资源明细出力曲线点：val 为相对出力值，展示时按 2.1 折算为 kW */
