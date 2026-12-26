@@ -10,11 +10,13 @@ import {
   ALARM_TYPE_TOTAL,
   DISPOSAL_ALARMS,
   REGIONAL_ALARM_BARS,
+  REGIONAL_ALARM_FOCUS_LABELS,
   filterAlarms,
-  getAlarmFilterOptions,
   summarizeAlarmDisposal
 } from '../data/alarmDisposal';
 import { DisposalAlarm } from '../types';
+import { FilterSelect } from './FilterSelect';
+import { buildFilterOptions } from '../data/filterOptions';
 
 interface AlarmDisposalPageProps {
   plantName: string;
@@ -46,7 +48,6 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
     showToast(`已成功为设备 [${name}] 生成告警处置工单，状态已更新为已处置`);
   };
 
-  const filterOptions = getAlarmFilterOptions(alarms);
   const filteredAlarms = filterAlarms(alarms, {
     deviceType: deviceTypeFilter,
     level: alarmLevelFilter,
@@ -55,6 +56,8 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
     alarmType: alarmTypeFilter,
     query: searchQuery,
   });
+  // 筛选后汇总随筛选条件实时联动，与全量处置概况分开呈现
+  const filteredSummary = summarizeAlarmDisposal(filteredAlarms);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -118,7 +121,7 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
           </div>
           <div className="grid grid-cols-3 gap-2 text-center text-[10px]">
             {ALARM_DEVICE_TYPE_STATS.map((stat) => (
-              <div key={stat.label} className="p-2 bg-slate-950 rounded-lg border border-slate-800"><div className={`${stat.colorClass} font-bold text-sm`}>{stat.count}</div>{stat.label}</div>
+              <div key={stat.label} className="p-2 bg-slate-950 rounded-lg border border-slate-800"><div className={`${stat.colorClass} font-bold text-sm`}>{stat.count}</div>{stat.label}<div className="text-slate-500">{stat.sharePercent}</div></div>
             ))}
           </div>
         </div>
@@ -145,14 +148,15 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
         {/* Card 4: Regional Alarm Overview */}
         <div className="bg-slate-900/90 border border-slate-800 p-4 rounded-xl space-y-3">
           <div className="flex items-center justify-between text-slate-400">
-            <span className="font-bold text-white">区域告警概况 (#1~#7)</span>
-            <span className="text-[10px] text-amber-400">重点关注 #1,#3,#4</span>
+            <span className="font-bold text-white">区域告警概况 ({REGIONAL_ALARM_BARS[0].label}~{REGIONAL_ALARM_BARS[REGIONAL_ALARM_BARS.length - 1].label})</span>
+            <span className="text-[10px] text-amber-400">重点关注 {REGIONAL_ALARM_FOCUS_LABELS.join('、')}</span>
           </div>
           <div className="flex justify-between items-end h-16 pt-2">
             {REGIONAL_ALARM_BARS.map((bar) => (
               <div key={bar.label} className="flex flex-col items-center gap-1 flex-1">
-                <div className={`w-3 rounded-t ${bar.colorClass} ${bar.heightClass}`}></div>
+                <div className={`w-3 rounded-t ${bar.colorClass}`} style={{ height: `${Math.max(12, bar.heightPercent * 0.48)}px` }} title={`${bar.label}：${bar.count}个告警`}></div>
                 <span className="text-[9px] text-slate-400">{bar.label}</span>
+                <span className="text-[9px] text-slate-500">{bar.count}</span>
               </div>
             ))}
           </div>
@@ -163,62 +167,27 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
       <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">设备类型:</span>
-          <select 
-            value={deviceTypeFilter} 
-            onChange={(e) => setDeviceTypeFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.deviceTypes.map(type => <option key={type} value={type}>{type}</option>)}
-          </select>
+          <FilterSelect value={deviceTypeFilter} onChange={setDeviceTypeFilter} options={buildFilterOptions(alarms, (a) => a.type, '全部')} />
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">告警等级:</span>
-          <select 
-            value={alarmLevelFilter} 
-            onChange={(e) => setAlarmLevelFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.levels.map(level => <option key={level} value={level}>{level}</option>)}
-          </select>
+          <FilterSelect value={alarmLevelFilter} onChange={setAlarmLevelFilter} options={buildFilterOptions(alarms, (a) => a.level, '全部')} />
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">处置状态:</span>
-          <select 
-            value={disposalStatusFilter} 
-            onChange={(e) => setDisposalStatusFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.statuses.map(status => <option key={status} value={status}>{status}</option>)}
-          </select>
+          <FilterSelect value={disposalStatusFilter} onChange={setDisposalStatusFilter} options={buildFilterOptions(alarms, (a) => a.status, '全部')} />
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">所在区域:</span>
-          <select 
-            value={regionFilter} 
-            onChange={(e) => setRegionFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.regions.map(region => <option key={region} value={region}>{region}</option>)}
-          </select>
+          <FilterSelect value={regionFilter} onChange={setRegionFilter} options={buildFilterOptions(alarms, (a) => a.region, '全部')} />
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">告警类型:</span>
-          <select
-            value={alarmTypeFilter}
-            onChange={(e) => setAlarmTypeFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.alarmTypes.map(type => <option key={type} value={type}>{type}</option>)}
-          </select>
+          <FilterSelect value={alarmTypeFilter} onChange={setAlarmTypeFilter} options={buildFilterOptions(alarms, (a) => a.alarmType, '全部')} />
         </div>
 
         <div className="flex items-center gap-2 flex-1 min-w-[200px]">
@@ -257,7 +226,7 @@ export const AlarmDisposalPage: React.FC<AlarmDisposalPageProps> = ({ plantName,
             <Activity className="w-4 h-4 text-rose-400" />
             <h3 className="font-bold text-white text-sm font-sans">故障告警明细表 (按发生时间降序排列)</h3>
           </div>
-          <span className="text-[11px] text-slate-400">共筛选出 {filteredAlarms.length} 条告警记录</span>
+          <span className="text-[11px] text-slate-400">共筛选出 {filteredSummary.total} 条告警记录 · 未处置 {filteredSummary.pending} 条 · 已处置 {filteredSummary.disposed} 条 · 完成率 {filteredSummary.completionRate}%</span>
         </div>
 
         <div className="overflow-x-auto">

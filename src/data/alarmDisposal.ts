@@ -23,20 +23,26 @@ export const DISPOSAL_ALARMS: DisposalAlarm[] = [
   { id: 11, code: 'XL00003', name: 'CDZ000003', type: '储能设备', region: '区域一', owner: '用户名称K', level: '一般', alarmType: '数据未采集', value: '-', duration: '1.5h', status: '已处置', time: '2026-10-15 10:00' },
 ];
 
-/** 告警类型概况：全量告警的类型分布（演示口径，非明细表子集） */
-export const ALARM_TYPE_STATS: AlarmTypeStat[] = [
-  { label: '温度过高', percent: '21%', count: 3, colorClass: 'text-rose-400' },
-  { label: '数据未采集', percent: '21%', count: 3, colorClass: 'text-amber-400' },
-  { label: '设备欠压', percent: '17%', count: 3, colorClass: 'text-indigo-400' },
-  { label: '设备负载', percent: '14%', count: 2, colorClass: 'text-cyan-400' },
-  { label: '功率比低', percent: '8%', count: 4, colorClass: 'text-slate-400' },
+/** 告警类型概况基准计数：占比与总数均由计数推导，不再写死百分比 */
+const ALARM_TYPE_BASE_STATS: Omit<AlarmTypeStat, 'percent'>[] = [
+  { label: '温度过高', count: 3, colorClass: 'text-rose-400' },
+  { label: '数据未采集', count: 3, colorClass: 'text-amber-400' },
+  { label: '设备欠压', count: 3, colorClass: 'text-indigo-400' },
+  { label: '设备负载', count: 2, colorClass: 'text-cyan-400' },
+  { label: '功率比低', count: 4, colorClass: 'text-slate-400' },
 ];
 
-/** 告警类型概况卡片上的告警总数（与 ALARM_TYPE_STATS 的全量口径一致） */
-export const ALARM_TYPE_TOTAL = 15;
+/** 告警类型概况卡片上的告警总数，由各类型计数汇总 */
+export const ALARM_TYPE_TOTAL = ALARM_TYPE_BASE_STATS.reduce((sum, stat) => sum + stat.count, 0);
 
-/** 告警设备类型分布 */
-export const ALARM_DEVICE_TYPE_STATS: AlarmDeviceTypeStat[] = [
+/** 告警类型概况：全量告警的类型分布，占比随计数实时推导 */
+export const ALARM_TYPE_STATS: AlarmTypeStat[] = ALARM_TYPE_BASE_STATS.map((stat) => ({
+  ...stat,
+  percent: ALARM_TYPE_TOTAL === 0 ? '0%' : `${Math.round((stat.count / ALARM_TYPE_TOTAL) * 100)}%`,
+}));
+
+/** 告警设备类型基准计数：占比由计数汇总推导 */
+const ALARM_DEVICE_TYPE_BASE_STATS: Omit<AlarmDeviceTypeStat, 'sharePercent'>[] = [
   { label: '线路', count: 5, colorClass: 'text-cyan-300' },
   { label: '发电', count: 8, colorClass: 'text-amber-300' },
   { label: '储能', count: 6, colorClass: 'text-emerald-300' },
@@ -45,16 +51,39 @@ export const ALARM_DEVICE_TYPE_STATS: AlarmDeviceTypeStat[] = [
   { label: '计量', count: 14, colorClass: 'text-purple-300' },
 ];
 
-/** 区域告警概况柱状图（#1~#7） */
-export const REGIONAL_ALARM_BARS: RegionalAlarmBar[] = [
-  { label: '#1', heightClass: 'h-12', colorClass: 'bg-rose-500' },
-  { label: '#2', heightClass: 'h-8', colorClass: 'bg-amber-500' },
-  { label: '#3', heightClass: 'h-14', colorClass: 'bg-rose-500' },
-  { label: '#4', heightClass: 'h-16', colorClass: 'bg-amber-500' },
-  { label: '#5', heightClass: 'h-6', colorClass: 'bg-cyan-500' },
-  { label: '#6', heightClass: 'h-10', colorClass: 'bg-cyan-500' },
-  { label: '#7', heightClass: 'h-7', colorClass: 'bg-cyan-500' },
+const ALARM_DEVICE_TYPE_TOTAL = ALARM_DEVICE_TYPE_BASE_STATS.reduce((sum, stat) => sum + stat.count, 0);
+
+/** 告警设备类型分布，占比随计数推导 */
+export const ALARM_DEVICE_TYPE_STATS: AlarmDeviceTypeStat[] = ALARM_DEVICE_TYPE_BASE_STATS.map((stat) => ({
+  ...stat,
+  sharePercent: ALARM_DEVICE_TYPE_TOTAL === 0 ? '0%' : `${Math.round((stat.count / ALARM_DEVICE_TYPE_TOTAL) * 100)}%`,
+}));
+
+/** 区域告警基准计数（#1~#7）：柱高、颜色与重点区域均由此推导 */
+const REGIONAL_ALARM_BASE_COUNTS: { label: string; count: number }[] = [
+  { label: '#1', count: 12 },
+  { label: '#2', count: 8 },
+  { label: '#3', count: 14 },
+  { label: '#4', count: 16 },
+  { label: '#5', count: 6 },
+  { label: '#6', count: 10 },
+  { label: '#7', count: 7 },
 ];
+
+const REGIONAL_ALARM_MAX = Math.max(...REGIONAL_ALARM_BASE_COUNTS.map((bar) => bar.count));
+
+/** 区域告警概况柱状图：柱高按最高区域归一，颜色按告警数分档 */
+export const REGIONAL_ALARM_BARS: RegionalAlarmBar[] = REGIONAL_ALARM_BASE_COUNTS.map((bar) => ({
+  ...bar,
+  heightPercent: REGIONAL_ALARM_MAX === 0 ? 0 : Math.round((bar.count / REGIONAL_ALARM_MAX) * 100),
+  colorClass: bar.count >= 12 ? 'bg-rose-500' : bar.count >= 8 ? 'bg-amber-500' : 'bg-cyan-500',
+}));
+
+/** 重点关注区域：按告警数降序取前三，计数相同时保持区域顺序 */
+export const REGIONAL_ALARM_FOCUS_LABELS: string[] = [...REGIONAL_ALARM_BARS]
+  .sort((a, b) => b.count - a.count)
+  .slice(0, 3)
+  .map((bar) => bar.label);
 
 export interface AlarmDisposalSummary {
   total: number;

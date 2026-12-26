@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { 
   FileText, CheckSquare, Search, Filter, RefreshCw, CheckCircle2, AlertTriangle, ShieldAlert, X, Wrench, ShieldCheck 
 } from 'lucide-react';
-import { WorkOrder } from '../types';
-import { INITIAL_WORK_ORDERS, summarizeWorkOrders, filterWorkOrders, getWorkOrderFilterOptions } from '../data/workOrders';
+import { WorkOrder, WorkOrderProcessDetail } from '../types';
+import { FilterSelect } from './FilterSelect';
+import { buildFilterOptions } from '../data/filterOptions';
+import { INITIAL_WORK_ORDERS, buildWorkOrderProcessDetail, summarizeWorkOrders, filterWorkOrders } from '../data/workOrders';
 
 interface WorkOrderPageProps {
   plantName: string;
@@ -21,24 +23,9 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
 
   // Fault Disposal Work Order Processing Modal State ("故障处置工单处理" Matching Screenshot)
   const [isProcessModalOpen, setIsProcessModalOpen] = useState<boolean>(false);
-  const [activeOrder, setActiveOrder] = useState({
-    id: 1,
-    code: '2024082400001',
-    name: '这是设备名称',
-    deviceNo: 'FDSB00001',
-    region: '区域1',
-    customer: '这是客户名称',
-    level: '严重',
-    alarmType: '设备欠压',
-    alarmTime: '2026-10-16 14:30',
-    duration: '45min',
-    phenomenon: '三相电压0V',
-    reason: '无电网',
-    processSteps: '1.确认电网是否正常连接。\n2.确认连接的电缆是否正常。\n3.如果市电连接都正常，则需要联系设备厂商运维人员',
-    resolved: '是',
-    handleTime: '2026-10-16 15:10',
-    operator: '张伟鹏'
-  });
+  const [activeOrder, setActiveOrder] = useState<WorkOrderProcessDetail>(() =>
+    buildWorkOrderProcessDetail(INITIAL_WORK_ORDERS[0], systemDateTime)
+  );
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -75,24 +62,7 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
   };
 
   const handleOpenProcessModal = (item: WorkOrder) => {
-    setActiveOrder({
-      id: item.id,
-      code: item.code,
-      name: item.name,
-      deviceNo: 'FDSB0000' + item.id,
-      region: item.region,
-      customer: item.owner,
-      level: item.level,
-      alarmType: item.alarmType,
-      alarmTime: item.genTime,
-      duration: item.duration,
-      phenomenon: item.alarmType === '设备欠压' ? '三相电压0V' : '设备温度异常超标',
-      reason: item.alarmType === '设备欠压' ? '无电网供电波动' : '散热风机堵转',
-      processSteps: '1.确认电网是否正常连接。\n2.确认连接的电缆是否正常。\n3.如果市电连接都正常，则需要联系设备厂商运维人员',
-      resolved: '是',
-      handleTime: systemDateTime,
-      operator: '张伟鹏'
-    });
+    setActiveOrder(buildWorkOrderProcessDetail(item, systemDateTime));
     setIsProcessModalOpen(true);
   };
 
@@ -103,7 +73,6 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
   };
 
   const summary = summarizeWorkOrders(workOrders);
-  const filterOptions = getWorkOrderFilterOptions(workOrders);
   const filteredOrders = filterWorkOrders(workOrders, {
     level: levelFilter,
     region: regionFilter,
@@ -111,6 +80,9 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
     alarmType: alarmTypeFilter,
     query: searchQuery,
   });
+  // 筛选后汇总与已选数随筛选条件实时联动
+  const filteredSummary = summarizeWorkOrders(filteredOrders);
+  const selectedFilteredCount = filteredOrders.filter(o => selectedIds.includes(o.id)).length;
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -163,50 +135,22 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">告警等级:</span>
-          <select 
-            value={levelFilter} 
-            onChange={(e) => setLevelFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.levels.map(level => <option key={level} value={level}>{level}</option>)}
-          </select>
+          <FilterSelect value={levelFilter} onChange={setLevelFilter} options={buildFilterOptions(workOrders, (o) => o.level, '全部')} />
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">告警区域:</span>
-          <select 
-            value={regionFilter} 
-            onChange={(e) => setRegionFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.regions.map(region => <option key={region} value={region}>{region}</option>)}
-          </select>
+          <FilterSelect value={regionFilter} onChange={setRegionFilter} options={buildFilterOptions(workOrders, (o) => o.region, '全部')} />
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">状态:</span>
-          <select 
-            value={statusFilter} 
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.statuses.map(status => <option key={status} value={status}>{status}</option>)}
-          </select>
+          <FilterSelect value={statusFilter} onChange={setStatusFilter} options={buildFilterOptions(workOrders, (o) => o.status, '全部')} />
         </div>
 
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">告警类型:</span>
-          <select
-            value={alarmTypeFilter}
-            onChange={(e) => setAlarmTypeFilter(e.target.value)}
-            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
-          >
-            <option value="全部">全部</option>
-            {filterOptions.alarmTypes.map(type => <option key={type} value={type}>{type}</option>)}
-          </select>
+          <FilterSelect value={alarmTypeFilter} onChange={setAlarmTypeFilter} options={buildFilterOptions(workOrders, (o) => o.alarmType, '全部')} />
         </div>
 
         <div className="flex items-center gap-2 flex-1 min-w-[180px]">
@@ -245,7 +189,7 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
             <FileText className="w-4 h-4 text-cyan-400" />
             <h3 className="font-bold text-white text-sm font-sans">处置工单管理列表 (按近期生成时间降序排列)</h3>
           </div>
-          <span className="text-[11px] text-slate-400">共筛选出 {filteredOrders.length} 条工单</span>
+          <span className="text-[11px] text-slate-400">共筛选出 {filteredSummary.total} 条工单 · 待处理 {filteredSummary.pending} 条 · 已归档 {filteredSummary.archived} 条 · 紧急 {filteredSummary.byLevel['紧急']} 条 · 已选 {selectedFilteredCount} 条</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -255,7 +199,7 @@ export const WorkOrderPage: React.FC<WorkOrderPageProps> = ({ plantName, systemD
                 <th className="p-3 w-10 text-center">
                   <input 
                     type="checkbox" 
-                    checked={filteredOrders.length > 0 && selectedIds.length === filteredOrders.length}
+                    checked={filteredOrders.length > 0 && selectedFilteredCount === filteredOrders.length}
                     onChange={handleToggleSelectAll}
                     className="accent-cyan-400 cursor-pointer"
                   />

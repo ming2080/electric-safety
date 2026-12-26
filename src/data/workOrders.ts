@@ -1,4 +1,4 @@
-import { WorkOrder, WorkOrderFilterOptions, WorkOrderLevel, WorkOrderStatus } from '../types';
+import { WorkOrder, WorkOrderFilterOptions, WorkOrderLevel, WorkOrderProcessDetail, WorkOrderStatus } from '../types';
 
 /** 处置工单初始数据，按生成时间降序排列 */
 export const INITIAL_WORK_ORDERS: WorkOrder[] = [
@@ -70,4 +70,34 @@ export function filterWorkOrders(orders: WorkOrder[], filter: WorkOrderFilter): 
       && !o.owner.toLowerCase().includes(q) && !o.alarmType.toLowerCase().includes(q)) return false;
     return true;
   });
+}
+
+/** 工单处理弹窗默认处置人员 */
+export const WORK_ORDER_DEFAULT_OPERATOR = '张伟鹏';
+
+/** 工单处理弹窗默认处置步骤 */
+export const WORK_ORDER_PROCESS_STEPS =
+  '1.确认电网是否正常连接。\n2.确认连接的电缆是否正常。\n3.如果市电连接都正常，则需要联系设备厂商运维人员';
+
+/** 由所选工单推导处理弹窗详情：现象与原因随告警类型联动，处置时间为系统时间 */
+export function buildWorkOrderProcessDetail(order: WorkOrder, systemDateTime: string): WorkOrderProcessDetail {
+  const isUndervoltage = order.alarmType === '设备欠压';
+  return {
+    id: order.id,
+    code: order.code,
+    name: order.name,
+    deviceNo: 'FDSB0000' + order.id,
+    region: order.region,
+    customer: order.owner,
+    level: order.level,
+    alarmType: order.alarmType,
+    alarmTime: order.genTime,
+    duration: order.duration,
+    phenomenon: isUndervoltage ? '三相电压0V' : '设备温度异常超标',
+    reason: isUndervoltage ? '无电网供电波动' : '散热风机堵转',
+    processSteps: WORK_ORDER_PROCESS_STEPS,
+    resolved: '是',
+    handleTime: systemDateTime,
+    operator: WORK_ORDER_DEFAULT_OPERATOR,
+  };
 }

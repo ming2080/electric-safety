@@ -167,14 +167,39 @@ export interface AlarmTypeStat {
 export interface AlarmDeviceTypeStat {
   label: string;
   count: number;
+  /** 占全部告警设备类型的比例，由计数汇总推导 */
+  sharePercent: string;
   colorClass: string;
 }
 
 /** 区域告警概况柱状图的一根柱 */
 export interface RegionalAlarmBar {
   label: string;
-  heightClass: string;
+  /** 该区域告警数，柱高与颜色均由此推导 */
+  count: number;
+  /** 相对最高区域的柱高百分比（0–100） */
+  heightPercent: number;
   colorClass: string;
+}
+
+/** 工单处理弹窗详情：由所选工单与系统时间推导 */
+export interface WorkOrderProcessDetail {
+  id: number;
+  code: string;
+  name: string;
+  deviceNo: string;
+  region: string;
+  customer: string;
+  level: WorkOrderLevel;
+  alarmType: string;
+  alarmTime: string;
+  duration: string;
+  phenomenon: string;
+  reason: string;
+  processSteps: string;
+  resolved: '是' | '否';
+  handleTime: string;
+  operator: string;
 }
 
 export type FlexibleLoadZoneStatus = '正常运行' | '今日负荷过高';
