@@ -769,3 +769,27 @@ export interface MonthlySettlementSummary {
   bonus: string;
   total: string;
 }
+
+/** 电厂侧控制台可切换的电站档案：容量与实时出力单位均为 kW */
+export interface PlantConsoleProfile {
+  name: string;
+  capacityKw: number;
+  realtimeOutputKw: number;
+  dispatchCode: string;
+  gridVoltage: string;
+}
+
+/** 电厂侧遥测汇总：负荷率与运行状态由所选电站出力占容量比例推导 */
+export interface PlantTelemetrySummary {
+  loadRate: number;
+  statusLabel: string;
+  remainingKw: number;
+}
+
+export type PlantMenuGroupId = 'energy_diag' | 'resources' | 'settlement';
+
+/** 电厂侧左侧菜单项：id 与 Dashboard 的 plantSubTab 取值一致 */
+export interface PlantMenuItem {
+  id: string;
+  label: string;
+}

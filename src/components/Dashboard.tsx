@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { 
   ShieldAlert, LayoutDashboard, FileText, Map, CheckSquare, Bot, LogOut, 
-  Search, Plus, Filter, AlertTriangle, CheckCircle2, Clock, Zap, Cpu, 
-  TrendingUp, Users, ChevronRight, Activity, RefreshCw, Eye, Calendar, CloudSun, UserCheck, ShieldCheck, ArrowLeft, BarChart3, Layers, Database, Sun, Wind, BatteryCharging, Factory, Home, FolderTree, ChevronDown, DollarSign, Send, Download, Building2, PieChart, ArrowUpRight, LineChart, Sliders
+  Search, Plus, Filter, AlertTriangle, CheckCircle2, Zap, Cpu, 
+  TrendingUp, Users, ChevronRight, Activity, RefreshCw, Eye, Calendar, CloudSun, UserCheck, ShieldCheck, ArrowLeft, BarChart3, Layers, Database, Sun, Wind, BatteryCharging, Factory, Home, FolderTree, DollarSign, Send, Download, Building2, PieChart, ArrowUpRight, 
 } from 'lucide-react';
-import { HazardItem, SubstationNode, User, UserRole } from '../types';
+import { HazardItem, PlantMenuGroupId, SubstationNode, User, UserRole } from '../types';
 import { 
   INITIAL_HAZARDS, MOCK_SUBSTATIONS, MOCK_USERS, 
   MOCK_CONSUMPTION_RESOURCES, MOCK_CONSUMPTION_LOAD_ITEMS, MOCK_MARKET_VARIETY_STATS, MOCK_SPOT_MARKET_CARDS, MOCK_LONG_TERM_CARDS, MOCK_MARKET_PUBLICATIONS, MOCK_SETTLEMENT_BILLS, MOCK_SETTLEMENT_DETAILS,
@@ -62,6 +62,18 @@ import { WorkOrderPage } from './WorkOrderPage';
 import { MarketTradingPage } from './MarketTradingPage';
 import { MonthlySettlementPage } from './MonthlySettlementPage';
 import { DailyClearingPage } from './DailyClearingPage';
+import { PlantConsoleSidebar } from './PlantConsoleSidebar';
+import {
+  DEFAULT_PLANT_NAME,
+  findPlantProfile,
+  formatPlantKw,
+  summarizePlantTelemetry
+} from '../data/plantConsole';
+import {
+  PLANT_IMPLEMENTED_TABS,
+  PLANT_MENU_DEFAULT_EXPANDED,
+  plantTabLabel
+} from '../data/plantMenu';
 
 interface DashboardProps {
   currentUserRole: UserRole;
@@ -74,12 +86,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
 
   // Plant Side Menu States (电厂侧左侧菜单)
   const [plantSubTab, setPlantSubTab] = useState<string>('overview');
-  const [selectedPlantName, setSelectedPlantName] = useState<string>('共和新能源光伏电站#1');
-  const [plantMenuExpanded, setPlantMenuExpanded] = useState<{ [key: string]: boolean }>({
-    energy_diag: true,
-    resources: true,
-    settlement: true
-  });
+  const [selectedPlantName, setSelectedPlantName] = useState<string>(DEFAULT_PLANT_NAME);
+  const [plantMenuExpanded, setPlantMenuExpanded] = useState<Record<PlantMenuGroupId, boolean>>(PLANT_MENU_DEFAULT_EXPANDED);
 
   // Top Tabs
   const [topTab, setTopTab] = useState<'overview' | 'operation' | 'market' | 'ledger'>('overview');
@@ -159,6 +167,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
   const [settlementRegionFilter, setSettlementRegionFilter] = useState<string>('全部');
 
   const currentUser = MOCK_USERS[currentUserRole] || MOCK_USERS.admin;
+
+  // 电厂侧所选电站档案与遥测汇总：切换电站时侧栏、横幅与兜底视图同步联动
+  const selectedPlant = findPlantProfile(selectedPlantName);
+  const plantTelemetry = summarizePlantTelemetry(selectedPlant);
   const monthNum = parseInt(selectedMonth) || 10;
 
   // 首页全省负荷三项基准抽离为数据模块，随所选月份实时推导
@@ -476,198 +488,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
       {/* Main Content Area: Conditional Perspective Rendering */}
       {perspectiveMode === 'plant' ? (
         <div className="flex-1 flex max-w-[1920px] w-full mx-auto animate-fadeIn">
-          {/* 电厂侧 - 按截图生成左侧菜单栏 (Left Sidebar Navigation) */}
-          <aside className="w-64 bg-slate-900/95 border-r border-amber-500/30 flex flex-col justify-between shrink-0 sticky top-20 h-[calc(100vh-5rem)] overflow-y-auto p-4 backdrop-blur-md shadow-2xl z-30">
-            <div className="space-y-4">
-              {/* Plant Side Header & Switcher */}
-              <div className="bg-slate-950 p-3 rounded-xl border border-amber-500/30 shadow-inner">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="p-2 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400">
-                    <Factory className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-xs font-bold text-white">电厂侧控制台</h2>
-                    <p className="text-[10px] text-amber-400 font-mono">Power Plant Operations</p>
-                  </div>
-                </div>
-                <select
-                  value={selectedPlantName}
-                  onChange={(e) => setSelectedPlantName(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2 py-1.5 focus:outline-none focus:border-amber-400 cursor-pointer"
-                >
-                  <option value="共和新能源光伏电站#1">共和新能源光伏电站#1 (5,145 kW)</option>
-                  <option value="德令哈风电储能一体化">德令哈风电储能一体化 (4,283 kW)</option>
-                  <option value="柴达木光热示范基地">柴达木光热示范基地 (3,321 kW)</option>
-                  <option value="格尔木光伏产业园">格尔木光伏产业园 (7,198 kW)</option>
-                </select>
-              </div>
-
-              {/* Navigation Links List (Matching Screenshot Menu) */}
-              <nav className="space-y-1 text-xs">
-                {/* 1. 全景概览 */}
-                <button
-                  onClick={() => setPlantSubTab('overview')}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold transition-all cursor-pointer ${
-                    plantSubTab === 'overview'
-                      ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-bold shadow-[0_0_15px_rgba(245,158,11,0.4)]'
-                      : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Home className="w-4 h-4 text-amber-400" />
-                    <span>全景概览</span>
-                  </div>
-                  {plantSubTab === 'overview' && <ChevronRight className="w-4 h-4" />}
-                </button>
-
-                {/* 2. 能耗监测与诊断 Group */}
-                <div>
-                  <button
-                    onClick={() => setPlantMenuExpanded(prev => ({ ...prev, energy_diag: !prev.energy_diag }))}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5 font-bold">
-                      <LineChart className="w-4 h-4 text-cyan-400" />
-                      <span>能耗监测与诊断</span>
-                    </div>
-                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${plantMenuExpanded.energy_diag ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {plantMenuExpanded.energy_diag && (
-                    <div className="pl-6 space-y-1 mt-1 border-l border-slate-800 ml-4">
-                      {[
-                        { id: 'energy_monitoring', label: '能耗监测分析', icon: Activity },
-                        { id: 'energy_diagnosis', label: '能效诊断分析与策略', icon: PieChart },
-                      ].map(item => (
-                        <button
-                          key={item.id}
-                          onClick={() => setPlantSubTab(item.id)}
-                          className={`w-full text-left px-3 py-2 rounded-lg transition-all flex items-center gap-2 text-xs cursor-pointer ${
-                            plantSubTab === item.id
-                              ? 'bg-amber-500/20 text-amber-300 font-bold border-l-2 border-amber-400'
-                              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-                          }`}
-                        >
-                          <item.icon className="w-3.5 h-3.5 text-cyan-400" />
-                          <span>{item.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. 资源监控 Group (Matching Screenshot) */}
-                <div className="rounded-xl overflow-hidden">
-                  <button
-                    onClick={() => setPlantMenuExpanded(prev => ({ ...prev, resources: !prev.resources }))}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 text-white hover:bg-slate-800/60 transition-colors cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-5 h-5 rounded bg-white flex items-center justify-center text-slate-900 shadow-sm shrink-0">
-                        <Sliders className="w-3.5 h-3.5 stroke-[2.5]" />
-                      </div>
-                      <span className="text-sm font-bold tracking-wide">资源监控</span>
-                    </div>
-                    <ChevronDown className={`w-4 h-4 text-slate-300 transition-transform duration-200 ${plantMenuExpanded.resources ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {plantMenuExpanded.resources && (
-                    <div className="bg-[#0b2440] py-1.5 space-y-0.5">
-                      {[
-                        { id: 'realtime_monitoring', label: '运行实时监测' },
-                        { id: 'flexible_load', label: '柔性负荷调控' },
-                        { id: 'alarm_disposal', label: '故障告警与处置' },
-                        { id: 'work_order', label: '处置工单管理' },
-                      ].map(item => (
-                        <button
-                          key={item.id}
-                          onClick={() => setPlantSubTab(item.id)}
-                          className={`w-full text-left pl-10 pr-4 py-2 text-[13px] transition-all cursor-pointer block ${
-                            plantSubTab === item.id
-                              ? 'bg-[#143d6b] text-cyan-300 font-bold border-l-4 border-cyan-400'
-                              : 'text-slate-200 hover:text-white hover:bg-[#113459]'
-                          }`}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* 4. 市场化交易 Top-Level */}
-                <button
-                  onClick={() => setPlantSubTab('market_trading')}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold transition-all cursor-pointer ${
-                    plantSubTab === 'market_trading'
-                      ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 shadow-[0_0_15px_rgba(245,158,11,0.4)]'
-                      : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <TrendingUp className="w-4 h-4 text-emerald-400" />
-                    <span>市场化交易</span>
-                  </div>
-                  {plantSubTab === 'market_trading' && <ChevronRight className="w-4 h-4" />}
-                </button>
-
-                {/* 5. 财务结算 Group */}
-                <div>
-                  <button
-                    onClick={() => setPlantMenuExpanded(prev => ({ ...prev, settlement: !prev.settlement }))}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 text-slate-300 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5 font-bold">
-                      <DollarSign className="w-4 h-4 text-amber-400" />
-                      <span>财务结算</span>
-                    </div>
-                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${plantMenuExpanded.settlement ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {plantMenuExpanded.settlement && (
-                    <div className="pl-6 space-y-1 mt-1 border-l border-slate-800 ml-4">
-                      {[
-                        { id: 'monthly_settlement', label: '月结算对账管理', icon: FileText },
-                        { id: 'daily_clearing', label: '日清分数据管理', icon: Clock },
-                      ].map(item => (
-                        <button
-                          key={item.id}
-                          onClick={() => setPlantSubTab(item.id)}
-                          className={`w-full text-left px-3 py-2 rounded-lg transition-all flex items-center gap-2 text-xs cursor-pointer ${
-                            plantSubTab === item.id
-                              ? 'bg-amber-500/20 text-amber-300 font-bold border-l-2 border-amber-400'
-                              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-                          }`}
-                        >
-                          <item.icon className="w-3.5 h-3.5 text-amber-400" />
-                          <span>{item.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </nav>
-            </div>
-
-            {/* Sidebar Bottom Live Telemetry Card */}
-            <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2 text-xs mt-4">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">电站运行状态:</span>
-                <span className="text-emerald-400 font-bold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                  正常发电中
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">实时发电机组出力:</span>
-                <span className="font-mono text-amber-300 font-bold">3,210.5 kW</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">机组综合负荷率:</span>
-                <span className="font-mono text-cyan-300 font-bold">62.4%</span>
-              </div>
-            </div>
-          </aside>
+          {/* 电厂侧左侧控制台：电站切换、分组菜单与遥测卡抽离为独立组件 */}
+          <PlantConsoleSidebar
+            selectedPlant={selectedPlant}
+            telemetry={plantTelemetry}
+            plantSubTab={plantSubTab}
+            menuExpanded={plantMenuExpanded}
+            onSelectPlant={setSelectedPlantName}
+            onSelectTab={setPlantSubTab}
+            onToggleGroup={(groupId) =>
+              setPlantMenuExpanded((prev) => ({ ...prev, [groupId]: !prev[groupId] }))
+            }
+          />
 
           {/* Right Main Area for Plant Side */}
           <main className="flex-1 p-6 space-y-6 overflow-y-auto">
@@ -685,7 +517,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                     </span>
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    调度编号: <span className="font-mono text-cyan-300">QH-GRID-PLANT-09422</span> | 交流并网电压: <span className="font-mono text-amber-300">110kV</span>
+                    调度编号: <span className="font-mono text-cyan-300">{selectedPlant.dispatchCode}</span> | 交流并网电压: <span className="font-mono text-amber-300">{selectedPlant.gridVoltage}</span>
                   </p>
                 </div>
               </div>
@@ -1200,7 +1032,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
             )}
 
             {/* Other Plant SubTab Views */}
-            {plantSubTab !== 'overview' && plantSubTab !== 'energy_monitoring' && plantSubTab !== 'realtime_monitoring' && plantSubTab !== 'flexible_load' && plantSubTab !== 'alarm_disposal' && plantSubTab !== 'work_order' && plantSubTab !== 'market_trading' && plantSubTab !== 'monthly_settlement' && plantSubTab !== 'daily_clearing' && (
+            {!PLANT_IMPLEMENTED_TABS.has(plantSubTab) && (
               <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6 animate-fadeIn">
                 <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                   <div className="flex items-center gap-3">
@@ -1209,32 +1041,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                     </div>
                     <div>
                       <h3 className="font-extrabold text-base text-white">
-                        {selectedPlantName} - {
-                          plantSubTab === 'energy_monitoring' ? '能耗监测分析' :
-                          plantSubTab === 'energy_diagnosis' ? '能效诊断分析与策略' :
-                          plantSubTab === 'realtime_monitoring' ? '运行实时监测' :
-                          plantSubTab === 'flexible_load' ? '柔性负荷调控' :
-                          plantSubTab === 'alarm_disposal' ? '故障告警与处置' :
-                          plantSubTab === 'work_order' ? '处置工单管理' :
-                          plantSubTab === 'market_trading' ? '市场化交易' :
-                          plantSubTab === 'monthly_settlement' ? '月结算对账管理' :
-                          plantSubTab === 'daily_clearing' ? '日清分数据管理' :
-                          plantSubTab === 'user_resource' ? '用户资源管理' :
-                          plantSubTab === 'device_ledger' ? '设备台账管理' :
-                          plantSubTab === 'data_collection' ? '数据采集管理' :
-                          plantSubTab === 'pv_plant' ? '光伏电站实时监测' :
-                          plantSubTab === 'wind_plant' ? '风力发电站实时监测' :
-                          plantSubTab === 'storage_plant' ? '储能与水力站监测' :
-                          plantSubTab === 'units' ? '机组实时运行参数' :
-                          plantSubTab === 'forecast' ? '功率预测与计划对比' :
-                          plantSubTab === 'alerts' ? '设备告警与隐患处置' :
-                          plantSubTab === 'day_ahead' ? '日前现货市场申报' :
-                          plantSubTab === 'intraday' ? '日内现货交易盘口' :
-                          plantSubTab === 'ancillary' ? '辅助服务 (调峰/调频) 申报' :
-                          plantSubTab === 'clearing_res' ? '出清与成交结果查看' :
-                          plantSubTab === 'settlement_bills' ? '电厂侧电子结算账单' :
-                          plantSubTab === 'revenue' ? '收益偏差与考核分析' : '业务数据详情查看'
-                        }
+                        {selectedPlantName} - {plantTabLabel(plantSubTab)}
                       </h3>
                       <p className="text-xs text-slate-400 font-mono mt-0.5">
                         最新更新时间: {systemDateTime} | 状态: <span className="text-emerald-400 font-bold">数据同步正常</span> | 时间降序排列
@@ -1248,8 +1055,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="p-4 bg-slate-950 rounded-xl border border-slate-800">
                       <span className="text-slate-400">电站当前总出力:</span>
-                      <div className="font-mono text-2xl font-bold text-amber-300 mt-1">3,210.5 kW</div>
-                      <span className="text-[10px] text-emerald-400 mt-1 block">● 占额定容量 62.4%</span>
+                      <div className="font-mono text-2xl font-bold text-amber-300 mt-1">{formatPlantKw(selectedPlant.realtimeOutputKw)} kW</div>
+                      <span className="text-[10px] text-emerald-400 mt-1 block">● 占额定容量 {plantTelemetry.loadRate.toFixed(1)}%</span>
                     </div>
                     <div className="p-4 bg-slate-950 rounded-xl border border-slate-800">
                       <span className="text-slate-400">最新出清结算单价:</span>
