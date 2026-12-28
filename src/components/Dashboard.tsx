@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { 
-  ShieldAlert, LayoutDashboard, FileText, Map, CheckSquare, Bot, LogOut, 
+  ShieldAlert, FileText, Map, CheckSquare, Bot, 
   Search, Plus, Filter, AlertTriangle, CheckCircle2, Zap, Cpu, 
-  TrendingUp, Users, ChevronRight, Activity, RefreshCw, Eye, Calendar, CloudSun, UserCheck, ShieldCheck, ArrowLeft, BarChart3, Layers, Database, Sun, Wind, BatteryCharging, Factory, Home, FolderTree, DollarSign, Send, Download, Building2, PieChart, ArrowUpRight, 
+  TrendingUp, Users, ChevronRight, Activity, RefreshCw, Eye, Calendar, CloudSun, UserCheck, ShieldCheck, ArrowLeft, BarChart3, Layers, Sun, Wind, BatteryCharging, Factory, Home, FolderTree, DollarSign, Send, Download, Building2, PieChart, ArrowUpRight, 
 } from 'lucide-react';
-import { HazardItem, PlantMenuGroupId, SubstationNode, User, UserRole } from '../types';
+import { AppNavItem, AppNavSubItem, HazardItem, MarketSubTab, OperationSubTab, PerspectiveMode, PlantMenuGroupId, SubstationNode, TopTab, User, UserRole } from '../types';
 import { 
   INITIAL_HAZARDS, MOCK_SUBSTATIONS, MOCK_USERS, 
   MOCK_CONSUMPTION_RESOURCES, MOCK_CONSUMPTION_LOAD_ITEMS, MOCK_MARKET_VARIETY_STATS, MOCK_SPOT_MARKET_CARDS, MOCK_LONG_TERM_CARDS, MOCK_MARKET_PUBLICATIONS, MOCK_SETTLEMENT_BILLS, MOCK_SETTLEMENT_DETAILS,
@@ -74,6 +74,15 @@ import {
   PLANT_MENU_DEFAULT_EXPANDED,
   plantTabLabel
 } from '../data/plantMenu';
+import { AppHeader } from './AppHeader';
+import { ModeStatusRibbon } from './ModeStatusRibbon';
+import {
+  DEFAULT_MARKET_SUB_TAB,
+  DEFAULT_OPERATION_SUB_TAB,
+  DEFAULT_PERSPECTIVE,
+  DEFAULT_TOP_TAB,
+  currentPagePath
+} from '../data/appShell';
 
 interface DashboardProps {
   currentUserRole: UserRole;
@@ -82,7 +91,7 @@ interface DashboardProps {
 
 export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout }) => {
   // Perspective Mode: 电网侧 vs 电厂侧
-  const [perspectiveMode, setPerspectiveMode] = useState<'grid' | 'plant'>('grid');
+  const [perspectiveMode, setPerspectiveMode] = useState<PerspectiveMode>(DEFAULT_PERSPECTIVE);
 
   // Plant Side Menu States (电厂侧左侧菜单)
   const [plantSubTab, setPlantSubTab] = useState<string>('overview');
@@ -90,13 +99,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
   const [plantMenuExpanded, setPlantMenuExpanded] = useState<Record<PlantMenuGroupId, boolean>>(PLANT_MENU_DEFAULT_EXPANDED);
 
   // Top Tabs
-  const [topTab, setTopTab] = useState<'overview' | 'operation' | 'market' | 'ledger'>('overview');
+  const [topTab, setTopTab] = useState<TopTab>(DEFAULT_TOP_TAB);
   
   // Sub-tabs for 运行管理: 发电资源监测 | 用电资源管理
-  const [operationSubTab, setOperationSubTab] = useState<'generation' | 'consumption'>('generation');
+  const [operationSubTab, setOperationSubTab] = useState<OperationSubTab>(DEFAULT_OPERATION_SUB_TAB);
   
   // Sub-tabs for 电力市场 (Req 7): 统计分析 | 市场发布 | 结算管理
-  const [marketSubTab, setMarketSubTab] = useState<'stat' | 'publish' | 'settlement'>('stat');
+  const [marketSubTab, setMarketSubTab] = useState<MarketSubTab>(DEFAULT_MARKET_SUB_TAB);
 
   const [currentRegion, setCurrentRegion] = useState<string>('全省');
   const [selectedMonth, setSelectedMonth] = useState('10月');
@@ -288,202 +297,44 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
     return p.title.includes(pubSearchQuery) || p.code.includes(pubSearchQuery) || p.type.includes(pubSearchQuery);
   });
 
+  // 应用外壳导航：顶栏与状态条由外壳配置驱动，页面路径随视角与页签推导
+  const handleSelectNav = (item: AppNavItem) => {
+    setTopTab(item.id);
+    if (item.resetRegionOnSelect) {
+      setCurrentRegion('全省');
+    }
+  };
+
+  const handleSelectNavSub = (item: AppNavItem, subItem: AppNavSubItem) => {
+    setTopTab(item.id);
+    if (item.id === 'operation') {
+      setOperationSubTab(subItem.id as OperationSubTab);
+    } else if (item.id === 'market') {
+      setMarketSubTab(subItem.id as MarketSubTab);
+    }
+  };
+
+  const pagePath = currentPagePath(perspectiveMode, topTab, operationSubTab, marketSubTab);
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      {/* Top Header */}
-      <header className="h-20 bg-slate-900/95 border-b border-cyan-500/30 px-6 flex items-center justify-between sticky top-0 z-40 backdrop-blur-xl shadow-xl">
-        
-        {/* Left Branding & Main Navigation */}
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2.5">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center shadow-[0_0_20px_rgba(6,182,212,0.4)]">
-              <Zap className="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-sm font-bold tracking-wider text-white">电力安全隐患监管平台</h1>
-              <p className="text-[10px] text-cyan-400">Power Safety Hazard Supervision Platform</p>
-            </div>
-          </div>
+      <AppHeader
+        perspectiveMode={perspectiveMode}
+        topTab={topTab}
+        operationSubTab={operationSubTab}
+        marketSubTab={marketSubTab}
+        currentUser={currentUser}
+        onSelectNav={handleSelectNav}
+        onSelectNavSub={handleSelectNavSub}
+        onSelectPerspective={setPerspectiveMode}
+        onLogout={onLogout}
+      />
 
-          {perspectiveMode === 'grid' && (
-            <nav className="hidden md:flex items-center gap-1 bg-slate-950/80 p-1.5 rounded-xl border border-slate-800">
-              <button
-                onClick={() => { setTopTab('overview'); setCurrentRegion('全省'); }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
-                  topTab === 'overview'
-                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/20'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <LayoutDashboard className="w-4 h-4" />
-                <span>全景概览</span>
-              </button>
-              
-              {/* 运行管理 下拉 / 按钮 */}
-              <div className="relative group">
-                <button
-                  onClick={() => setTopTab('operation')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
-                    topTab === 'operation'
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/20'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                  }`}
-                >
-                  <Activity className="w-4 h-4" />
-                  <span>运行管理 ▾</span>
-                </button>
-                
-                <div className="absolute top-full left-0 mt-1 w-44 bg-slate-900 border border-cyan-500/40 rounded-xl shadow-2xl py-2 hidden group-hover:block z-50 backdrop-blur-md">
-                  <button
-                    onClick={() => { setTopTab('operation'); setOperationSubTab('generation'); }}
-                    className={`w-full text-left px-4 py-2 text-xs font-medium flex items-center gap-2 transition-colors ${
-                      topTab === 'operation' && operationSubTab === 'generation' ? 'bg-cyan-950/80 text-cyan-300 border-l-2 border-cyan-400' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <Sun className="w-3.5 h-3.5 text-amber-400" />
-                    <span>发电资源监测</span>
-                  </button>
-                  <button
-                    onClick={() => { setTopTab('operation'); setOperationSubTab('consumption'); }}
-                    className={`w-full text-left px-4 py-2 text-xs font-medium flex items-center gap-2 transition-colors ${
-                      topTab === 'operation' && operationSubTab === 'consumption' ? 'bg-cyan-950/80 text-cyan-300 border-l-2 border-cyan-400' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <Factory className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>用电资源管理</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 电力市场 下拉 / 按钮 */}
-              <div className="relative group">
-                <button
-                  onClick={() => setTopTab('market')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
-                    topTab === 'market'
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/20'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                  }`}
-                >
-                  <BarChart3 className="w-4 h-4" />
-                  <span>电力市场 ▾</span>
-                </button>
-
-                <div className="absolute top-full left-0 mt-1 w-44 bg-slate-900 border border-cyan-500/40 rounded-xl shadow-2xl py-2 hidden group-hover:block z-50 backdrop-blur-md">
-                  <button
-                    onClick={() => { setTopTab('market'); setMarketSubTab('stat'); }}
-                    className={`w-full text-left px-4 py-2 text-xs font-medium flex items-center gap-2 transition-colors ${
-                      topTab === 'market' && marketSubTab === 'stat' ? 'bg-cyan-950/80 text-cyan-300 border-l-2 border-cyan-400' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <PieChart className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>统计分析</span>
-                  </button>
-                  <button
-                    onClick={() => { setTopTab('market'); setMarketSubTab('publish'); }}
-                    className={`w-full text-left px-4 py-2 text-xs font-medium flex items-center gap-2 transition-colors ${
-                      topTab === 'market' && marketSubTab === 'publish' ? 'bg-cyan-950/80 text-cyan-300 border-l-2 border-cyan-400' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <FileText className="w-3.5 h-3.5 text-amber-400" />
-                    <span>市场发布</span>
-                  </button>
-                  <button
-                    onClick={() => { setTopTab('market'); setMarketSubTab('settlement'); }}
-                    className={`w-full text-left px-4 py-2 text-xs font-medium flex items-center gap-2 transition-colors ${
-                      topTab === 'market' && marketSubTab === 'settlement' ? 'bg-cyan-950/80 text-cyan-300 border-l-2 border-cyan-400' : 'text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>结算管理</span>
-                  </button>
-                </div>
-              </div>
-
-              <button
-                onClick={() => setTopTab('ledger')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all ${
-                  topTab === 'ledger'
-                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/20'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <Database className="w-4 h-4" />
-                <span>数据台账</span>
-              </button>
-            </nav>
-          )}
-        </div>
-
-        {/* Center/Right Perspective Mode Switcher: 电网侧 vs 电厂侧 */}
-        <div className="hidden lg:flex items-center gap-3 bg-slate-950/90 p-1.5 rounded-2xl border border-slate-800 shadow-inner">
-          <span className="text-[10px] text-slate-400 font-medium px-2">视角模式:</span>
-          <button
-            onClick={() => setPerspectiveMode('grid')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              perspectiveMode === 'grid'
-                ? 'bg-cyan-500 text-slate-950 shadow-[0_0_12px_rgba(6,182,212,0.6)]'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5" />
-            <span>电网侧</span>
-          </button>
-          <button
-            onClick={() => setPerspectiveMode('plant')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-              perspectiveMode === 'plant'
-                ? 'bg-amber-500 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.6)]'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Factory className="w-3.5 h-3.5" />
-            <span>电厂侧</span>
-          </button>
-        </div>
-
-        {/* User Info & Logout */}
-        <div className="flex items-center gap-4">
-          <div className="hidden sm:flex flex-col text-right">
-            <span className="text-xs font-bold text-white flex items-center justify-end gap-1">
-              <span>{currentUser.name}</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">
-                {currentUser.roleLabel}
-              </span>
-            </span>
-            <span className="text-[10px] text-slate-400">{currentUser.department}</span>
-          </div>
-
-          <button
-            onClick={onLogout}
-            className="p-2 rounded-xl bg-slate-950 hover:bg-red-950 text-slate-400 hover:text-red-300 border border-slate-800 transition-colors cursor-pointer"
-            title="退出系统"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* Mode Status Ribbon */}
-      <div className="bg-slate-900/80 border-b border-slate-800 px-6 py-2 flex items-center justify-between text-xs text-slate-400">
-        <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5">
-            <span className={`w-2 h-2 rounded-full ${perspectiveMode === 'grid' ? 'bg-cyan-400 animate-pulse' : 'bg-amber-400 animate-pulse'}`}></span>
-            <span>当前视角: <strong className={perspectiveMode === 'grid' ? 'text-cyan-300' : 'text-amber-300'}>{perspectiveMode === 'grid' ? '电网侧 (省级调度与安全监控中心)' : '电厂侧 (发电厂站设备与发包交易中心)'}</strong></span>
-          </span>
-          <span className="hidden md:inline text-slate-600">|</span>
-          <span className="hidden md:inline">系统时间: <strong className="font-mono text-slate-200">{systemDateTime}</strong></span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="text-emerald-400 bg-emerald-950/60 px-2.5 py-0.5 rounded border border-emerald-800/80 text-[11px]">
-            ● 电网频率: 50.01 Hz
-          </span>
-          <span className="text-cyan-400 bg-cyan-950/60 px-2.5 py-0.5 rounded border border-cyan-800/80 text-[11px]">
-            用电负荷: 8,420 MW
-          </span>
-        </div>
-      </div>
+      <ModeStatusRibbon
+        perspectiveMode={perspectiveMode}
+        pagePath={pagePath}
+        systemDateTime={systemDateTime}
+      />
 
       {/* Main Content Area: Conditional Perspective Rendering */}
       {perspectiveMode === 'plant' ? (

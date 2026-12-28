@@ -806,3 +806,47 @@ export interface PlantMenuItem {
   id: string;
   label: string;
 }
+
+/** 应用外壳视角模式：电网侧 / 电厂侧 */
+export type PerspectiveMode = 'grid' | 'plant';
+
+/** 电网侧顶栏一级导航页签 */
+export type TopTab = 'overview' | 'operation' | 'market' | 'ledger';
+
+/** 运行管理子页签：发电资源监测 / 用电资源管理 */
+export type OperationSubTab = 'generation' | 'consumption';
+
+/** 电力市场子页签：统计分析 / 市场发布 / 结算管理 */
+export type MarketSubTab = 'stat' | 'publish' | 'settlement';
+
+/** 顶栏导航子菜单项：icon 为图标映射键，iconClassName 为图标配色 */
+export interface AppNavSubItem {
+  id: OperationSubTab | MarketSubTab;
+  label: string;
+  icon: string;
+  iconClassName: string;
+}
+
+/** 顶栏一级导航项：resetRegionOnSelect 表示点击时区域重置为全省 */
+export interface AppNavItem {
+  id: TopTab;
+  label: string;
+  icon: string;
+  resetRegionOnSelect?: boolean;
+  children?: AppNavSubItem[];
+}
+
+/** 视角模式选项：ribbonLabel 为状态条中的当前视角说明 */
+export interface PerspectiveOption {
+  id: PerspectiveMode;
+  label: string;
+  icon: string;
+  ribbonLabel: string;
+}
+
+/** 状态条右侧实时指标徽章 */
+export interface ShellStatusMetric {
+  label: string;
+  value: string;
+  className: string;
+}
