@@ -3,8 +3,9 @@ import {
   Zap, Sliders, Activity, ShieldCheck, AlertTriangle, Play, RefreshCw,
   CheckCircle2, ArrowUpRight, Cpu, BarChart3, Radio, Layers, X, FileText
 } from 'lucide-react';
-import { DEFAULT_FAULT_DEVICE, FLEXIBLE_LOAD_ZONES, deriveZoneTelemetry, formatKw, summarizeFlexibleLoad, zoneLoadRate } from '../data/flexibleLoad';
-import { FAULT_WORK_ORDER_SERIAL, FLEXIBLE_LOAD_DISPATCH, clampDispatchPower } from '../data/flexibleLoadDispatch';
+import { DEFAULT_FAULT_DEVICE, FLEXIBLE_LOAD_ZONES, deriveZoneTelemetry, filterFlexibleLoadZones, flexibleLoadStatusOptions, formatKw, summarizeFlexibleLoad, zoneLoadRate } from '../data/flexibleLoad';
+import { FAULT_WORK_ORDER_SERIAL, FLEXIBLE_LOAD_DISPATCH, assessDispatchPower, clampDispatchPower } from '../data/flexibleLoadDispatch';
+import { FlexibleLoadZoneStatusFilter } from '../types';
 
 interface FlexibleLoadPageProps {
   plantName: string;
@@ -13,6 +14,8 @@ interface FlexibleLoadPageProps {
 
 export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, systemDateTime }) => {
   const [selectedZone, setSelectedZone] = useState<number>(1);
+  const [statusFilter, setStatusFilter] = useState<FlexibleLoadZoneStatusFilter>('全部状态');
+  const [zoneKeyword, setZoneKeyword] = useState<string>('');
   const [targetPower, setTargetPower] = useState<number>(FLEXIBLE_LOAD_DISPATCH.defaultKw);
   const [isExecuting, setIsExecuting] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -38,11 +41,15 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
 
   const zones = FLEXIBLE_LOAD_ZONES;
   const summary = summarizeFlexibleLoad(zones);
+  const statusOptions = flexibleLoadStatusOptions(zones);
+  const filteredZones = filterFlexibleLoadZones(zones, statusFilter, zoneKeyword);
+  const filteredSummary = summarizeFlexibleLoad(filteredZones);
 
   const currentZoneData = zones.find(z => z.id === selectedZone) || zones[0];
   const currentZoneHighLoad = currentZoneData.status === '今日负荷过高';
   const currentTelemetry = deriveZoneTelemetry(currentZoneData);
   const currentLoadRate = zoneLoadRate(currentZoneData);
+  const dispatchAssessment = assessDispatchPower(targetPower, currentTelemetry.interruptibleKw);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -105,9 +112,37 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
           </div>
         </div>
 
-        {/* 7 Zones Interactive Selector Cards */}
+        {/* Zone Filter Bar */}
+        <div className="flex flex-col md:flex-row items-start md:items-center gap-3">
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as FlexibleLoadZoneStatusFilter)}
+            className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 text-xs outline-none focus:border-cyan-400 cursor-pointer"
+          >
+            {statusOptions.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={zoneKeyword}
+            onChange={(e) => setZoneKeyword(e.target.value)}
+            placeholder="搜索区域名称或编号，如 化工 / #2"
+            className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 text-xs outline-none focus:border-cyan-400 w-full md:w-64"
+          />
+          <span className="text-[11px] text-slate-400">
+            筛选后 {filteredSummary.zoneCount} 个区域 · 合计负荷 <span className="text-white font-bold">{formatKw(filteredSummary.totalLoadKw)}</span> / 容量 {formatKw(filteredSummary.totalCapacityKw)}（负荷率 {filteredSummary.overallLoadRate}%） · 接入终端 {filteredSummary.totalDevices} 个
+          </span>
+        </div>
+
+        {/* Zones Interactive Selector Cards */}
+        {filteredZones.length === 0 ? (
+          <div className="p-6 bg-slate-950/80 border border-slate-800 rounded-xl text-center text-slate-400">
+            没有符合筛选条件的区域，请调整状态或关键字
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-          {zones.map((zone) => (
+          {filteredZones.map((zone) => (
             <button
               key={zone.id}
               onClick={() => setSelectedZone(zone.id)}
@@ -127,12 +162,13 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
                 <div className="text-xs font-semibold truncate">{zone.name.split(' ')[1]}</div>
               </div>
               <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px]">
-                <span className="text-slate-400">{formatKw(zone.loadKw)}</span>
+                <span className="text-slate-400">{formatKw(zone.loadKw)} · {zoneLoadRate(zone)}%</span>
                 <span className={zone.status === '今日负荷过高' ? 'text-amber-400 font-bold' : 'text-emerald-400'}>{zone.status}</span>
               </div>
             </button>
           ))}
         </div>
+        )}
       </div>
 
       {/* Selected Zone Deep Dive & Flexible Control Panel */}
@@ -192,6 +228,15 @@ export const FlexibleLoadPage: React.FC<FlexibleLoadPageProps> = ({ plantName, s
               {FLEXIBLE_LOAD_DISPATCH.marks.map(mark => (
                 <span key={mark.valueKw}>{mark.valueKw.toLocaleString()} kW ({mark.label})</span>
               ))}
+            </div>
+            <div className={`text-[11px] px-3 py-2 rounded-lg border ${
+              dispatchAssessment.level === '超出潜力'
+                ? 'bg-rose-950/50 text-rose-300 border-rose-800/60'
+                : dispatchAssessment.level === '偏高'
+                  ? 'bg-amber-950/50 text-amber-300 border-amber-800/60'
+                  : 'bg-emerald-950/40 text-emerald-300 border-emerald-800/50'
+            }`}>
+              调控评估（{dispatchAssessment.level}）：{dispatchAssessment.message}，该区域可中断潜力 {formatKw(currentTelemetry.interruptibleKw)}
             </div>
           </div>
 

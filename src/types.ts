@@ -246,6 +246,19 @@ export interface FlexibleLoadDispatchConfig {
   marks: { valueKw: number; label: string }[];
 }
 
+/** 柔性负荷区域状态筛选：全部状态或某一具体状态 */
+export type FlexibleLoadZoneStatusFilter = '全部状态' | FlexibleLoadZoneStatus;
+
+/** 柔性调控目标功率评估：与所选区域可中断潜力对比后的分档结论 */
+export interface FlexibleLoadDispatchAssessment {
+  /** 目标功率占可中断潜力的百分比（保留一位小数，潜力为 0 时为 0） */
+  ratioPercent: number;
+  /** 分档：合理（≤80%）、偏高（80%–100%）、超出潜力（>100%） */
+  level: '合理' | '偏高' | '超出潜力';
+  /** 面向调度员的提示文案 */
+  message: string;
+}
+
 /** 柔性负荷区域子设备遥测：由区域负荷、容量推导，不逐区写死 */
 export interface FlexibleLoadZoneTelemetry {
   /** 母线进线电压（kV） */

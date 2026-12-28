@@ -1,6 +1,7 @@
 import {
   FlexibleLoadFaultDevice,
   FlexibleLoadZone,
+  FlexibleLoadZoneStatusFilter,
   FlexibleLoadZoneTelemetry
 } from '../types';
 
@@ -106,4 +107,36 @@ export function deriveZoneTelemetry(zone: FlexibleLoadZone): FlexibleLoadZoneTel
   const oilTempC = Math.round(35 + loadRate * 0.35);
   const interruptibleKw = Math.round((zone.loadKw * 0.36) / 10) * 10;
   return { voltageKv, currentA, oilTempC, interruptibleKw };
+}
+
+/** 状态筛选下拉选项：由区域数据去重推导并带条数，全部状态置于首位 */
+export function flexibleLoadStatusOptions(
+  zones: FlexibleLoadZone[]
+): { value: FlexibleLoadZoneStatusFilter; label: string }[] {
+  const counts = new Map<string, number>();
+  for (const z of zones) counts.set(z.status, (counts.get(z.status) ?? 0) + 1);
+  const options: { value: FlexibleLoadZoneStatusFilter; label: string }[] = [
+    { value: '全部状态', label: `全部状态（${zones.length}）` }
+  ];
+  for (const [status, count] of counts) {
+    options.push({
+      value: status as FlexibleLoadZoneStatusFilter,
+      label: `${status}（${count}）`
+    });
+  }
+  return options;
+}
+
+/** 按状态与关键字过滤网架区域：关键字匹配区域名称与编号 */
+export function filterFlexibleLoadZones(
+  zones: FlexibleLoadZone[],
+  status: FlexibleLoadZoneStatusFilter,
+  keyword: string
+): FlexibleLoadZone[] {
+  const kw = keyword.trim();
+  return zones.filter(z => {
+    if (status !== '全部状态' && z.status !== status) return false;
+    if (kw && !z.name.includes(kw) && !`#${z.id}`.includes(kw)) return false;
+    return true;
+  });
 }
