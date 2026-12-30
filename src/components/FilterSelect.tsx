@@ -6,11 +6,13 @@ interface FilterSelectProps {
   onChange: (value: string) => void;
   options: FilterOption[];
   className?: string;
+  ariaLabel?: string;
 }
 
 /** 数据驱动的筛选下拉：选项与命中条数均由数据推导，统一渲染格式 */
-export const FilterSelect: React.FC<FilterSelectProps> = ({ value, onChange, options, className }) => (
+export const FilterSelect: React.FC<FilterSelectProps> = ({ value, onChange, options, className, ariaLabel }) => (
   <select
+    aria-label={ariaLabel}
     value={value}
     onChange={(e) => onChange(e.target.value)}
     className={

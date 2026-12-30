@@ -708,6 +708,13 @@ export interface FilterOption {
   count: number;
 }
 
+/** 预设分档筛选定义：value 为过滤取值，match 判断记录是否落入该档 */
+export interface FilterPreset<T> {
+  value: string;
+  label: string;
+  match: (record: T) => boolean;
+}
+
 /** 市场交易页筛选后发布需求汇总：totalPower 为交易总量合计（MW，千分位字符串） */
 export interface MarketDemandSummary {
   count: number;
@@ -721,6 +728,12 @@ export interface MarketClearingSummary {
   declarePower: string;
 }
 
+/** 日清分执行度分档：达标不低于 95%，关注 80% 至 95%，偏低低于 80% */
+export type DailyClearingRateBand = '全部' | '达标' | '关注' | '偏低';
+
+/** 日清分明细排序方式 */
+export type DailyClearingSortKey = 'startTimeDesc' | 'rateAsc' | 'revenueDesc' | 'execPowerDesc';
+
 /** 日清分筛选合计：出清量/执行量/交易收益为千分位字符串，trades 为参与交易次数合计 */
 export interface DailyClearingSummary {
   count: number;
@@ -728,6 +741,29 @@ export interface DailyClearingSummary {
   clearingPower: string;
   execPower: string;
   revenue: string;
+  /** 整体执行度：总执行量除以总出清量，保留两位小数 */
+  overallRate: string;
+  excellentCount: number;
+  watchCount: number;
+  lowCount: number;
+  typeCount: number;
+  /** 筛选结果中最近的执行开始时间，无记录时为空 */
+  latestStartTime: string | null;
+}
+
+/** 日清分对账单交易明细合计 */
+export interface DailyClearingTradeSummary {
+  count: number;
+  energy: string;
+  fee: string;
+}
+
+/** 日清分逐小时出清功率汇总 */
+export interface HourlyPowerSummary {
+  peakPower: number;
+  peakHour: string;
+  controlPower: number;
+  activeHours: number;
 }
 
 /** 月结算筛选合计：调控电量与各项收益为千分位字符串 */

@@ -5,20 +5,29 @@ import {
 import {
   CONTRACT_CODES,
   DAILY_CLEARING_RECORDS,
+  DAILY_CLEARING_SORT_OPTIONS,
   DEFAULT_DATE_RANGE,
   DEFAULT_DETAIL_RECORD,
   DEFAULT_GENERATE_RECORD,
   filterDailyClearings,
   GENERATE_TRADE_ROWS,
+  getDailyClearingRateBandOptions,
   getDailyClearingTypeOptions,
   HOURLY_POWER_SLOTS,
-  summarizeDailyClearings
+  parseDailyClearingRate,
+  sortDailyClearings,
+  summarizeDailyClearingTradeRows,
+  summarizeDailyClearings,
+  summarizeHourlyPower
 } from '../data/dailyClearing';
+import { DailyClearingSummaryBar } from './DailyClearingSummaryBar';
 import { FilterSelect } from './FilterSelect';
 import {
   DailyClearingDetailRecord,
   DailyClearingGenerateRecord,
-  DailyClearingRecord
+  DailyClearingRateBand,
+  DailyClearingRecord,
+  DailyClearingSortKey
 } from '../types';
 
 interface DailyClearingPageProps {
@@ -28,6 +37,8 @@ interface DailyClearingPageProps {
 
 export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName, systemDateTime }) => {
   const [varietyFilter, setVarietyFilter] = useState<string>('全部');
+  const [rateBand, setRateBand] = useState<DailyClearingRateBand>('全部');
+  const [sortKey, setSortKey] = useState<DailyClearingSortKey>('startTimeDesc');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [dateRange, setDateRange] = useState<string>(DEFAULT_DATE_RANGE);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -87,9 +98,15 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
   // Daily clearing items sorted descending by recent execution time
   const [clearings, setClearings] = useState<DailyClearingRecord[]>(DAILY_CLEARING_RECORDS);
 
-  // 筛选与合计均由数据模块推导：品种选项去重带计数，关键字可搜用户类型
-  const filteredClearings = filterDailyClearings(clearings, varietyFilter, searchQuery);
+  // 筛选、排序与合计均由数据模块推导：品种去重带计数，执行度按阈值分档带计数
+  const filteredClearings = sortDailyClearings(
+    filterDailyClearings(clearings, varietyFilter, searchQuery, rateBand),
+    sortKey
+  );
   const filteredTotals = summarizeDailyClearings(filteredClearings);
+  const sortLabel = DAILY_CLEARING_SORT_OPTIONS.find((option) => option.value === sortKey)?.label ?? '';
+  const hourlySummary = summarizeHourlyPower(hourlySlots);
+  const tradeSummary = summarizeDailyClearingTradeRows(GENERATE_TRADE_ROWS);
 
   return (
     <div className="space-y-6 text-xs font-mono text-slate-200 animate-fadeIn relative">
@@ -115,7 +132,7 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
               </span>
             </div>
             <p className="text-slate-400 text-xs mt-1">
-              系统时间: {systemDateTime} · 清分周期: <span className="text-white font-bold">{dateRange}</span> · 记录排序: <span className="text-emerald-400 font-bold">近期时间降序</span>
+              系统时间: {systemDateTime} · 清分周期: <span className="text-white font-bold">{dateRange}</span> · 记录排序: <span className="text-emerald-400 font-bold">{sortLabel}</span>
             </p>
           </div>
         </div>
@@ -148,10 +165,37 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
         <div className="flex items-center gap-2">
           <span className="text-slate-400 text-xs">交易品种:</span>
           <FilterSelect
+            ariaLabel="交易品种"
             value={varietyFilter}
             onChange={setVarietyFilter}
             options={getDailyClearingTypeOptions(clearings)}
           />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-slate-400 text-xs">执行度:</span>
+          <FilterSelect
+            ariaLabel="执行度分档"
+            value={rateBand}
+            onChange={(value) => setRateBand(value as DailyClearingRateBand)}
+            options={getDailyClearingRateBandOptions(clearings)}
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-slate-400 text-xs">排序:</span>
+          <select
+            aria-label="日清分排序"
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as DailyClearingSortKey)}
+            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
+          >
+            {DAILY_CLEARING_SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="flex items-center gap-2 flex-1 min-w-[200px]">
@@ -169,7 +213,7 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
 
         <div className="flex items-center gap-2">
           <button 
-            onClick={() => { setVarietyFilter('全部'); setSearchQuery(''); setDateRange(DEFAULT_DATE_RANGE); }}
+            onClick={() => { setVarietyFilter('全部'); setRateBand('全部'); setSortKey('startTimeDesc'); setSearchQuery(''); setDateRange(DEFAULT_DATE_RANGE); }}
             className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs cursor-pointer transition-colors"
           >
             重置
@@ -188,7 +232,7 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Database className="w-4 h-4 text-cyan-400" />
-            <h3 className="font-bold text-white text-sm font-sans">日清分数据明细表 (按近期执行时间降序排列)</h3>
+            <h3 className="font-bold text-white text-sm font-sans">日清分数据明细表 (按{sortLabel}排列)</h3>
           </div>
           <span className="text-[11px] text-slate-400">共筛选出 {filteredClearings.length} 条清分记录</span>
         </div>
@@ -228,8 +272,8 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
                   <td className="p-3 text-amber-300 font-mono tabular-nums font-bold">{item.execPower}</td>
                   <td className="p-3">
                     <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
-                      parseFloat(item.rate) >= 95 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/80' :
-                      parseFloat(item.rate) >= 80 ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800/80' :
+                      parseDailyClearingRate(item.rate) >= 95 ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/80' :
+                      parseDailyClearingRate(item.rate) >= 80 ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800/80' :
                       'bg-amber-950/60 text-amber-300 border-amber-800/80'
                     }`}>
                       {item.rate}
@@ -257,18 +301,18 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
                   </td>
                 </tr>
               ))}
+              {filteredClearings.length === 0 && (
+                <tr>
+                  <td colSpan={13} className="p-6 text-center text-slate-400 font-sans">
+                    当前筛选条件下暂无日清分记录，可调整交易品种、执行度分档或关键字后重试
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
 
-        {/* 筛选合计：总出清量 / 总执行量 / 总交易收益随筛选实时汇总 */}
-        <div className="flex flex-wrap items-center gap-6 border-t border-slate-800 pt-4 text-[11px] font-mono text-slate-300">
-          <span className="text-slate-400 font-sans font-medium">筛选合计</span>
-          <span>参与交易: <strong className="text-cyan-300">{filteredTotals.trades} 次</strong></span>
-          <span>总出清量: <strong className="text-slate-100">{filteredTotals.clearingPower} kW</strong></span>
-          <span>总执行量: <strong className="text-amber-300">{filteredTotals.execPower} kW</strong></span>
-          <span>总交易收益: <strong className="text-emerald-300">{filteredTotals.revenue} 元</strong></span>
-        </div>
+        <DailyClearingSummaryBar summary={filteredTotals} totalCount={clearings.length} />
       </div>
 
       {/* "执行明细" Modal */}
@@ -352,7 +396,7 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
 
                 <div className="h-64 w-full flex items-end justify-between gap-2 pt-6 px-2 border-b border-slate-800 pb-2">
                   {hourlySlots.map((slot) => {
-                    const heightPercent = Math.min(100, Math.max(12, (slot.power / 750) * 100));
+                    const heightPercent = hourlySummary.peakPower > 0 ? Math.min(100, Math.max(4, (slot.power / hourlySummary.peakPower) * 100)) : 4;
                     return (
                       <div key={slot.hour} className="flex-1 flex flex-col items-center gap-1.5 group relative h-full justify-end">
                         <div className="absolute -top-9 bg-slate-900 border border-cyan-400 text-cyan-200 text-[10px] px-2 py-0.5 rounded shadow-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-30">
@@ -373,8 +417,8 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
                 </div>
 
                 <div className="flex items-center justify-between text-[10px] text-slate-400 pt-2">
-                  <span>横轴: 每日 1点 至 23点 实时负荷与出清功率对照</span>
-                  <span className="text-amber-300">● 动态高频调度曲线已同步</span>
+                  <span>横轴: 每日 1点 至 23点 实时负荷与出清功率对照 · 有出力 {hourlySummary.activeHours} 个时段</span>
+                  <span className="text-amber-300">峰值 {hourlySummary.peakHour} {hourlySummary.peakPower} kW · 调控时段合计 {hourlySummary.controlPower} kW</span>
                 </div>
               </div>
             </div>
@@ -503,6 +547,16 @@ export const DailyClearingPage: React.FC<DailyClearingPageProps> = ({ plantName,
                         </tr>
                       ))}
                     </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-950 border-t border-slate-800 text-slate-300">
+                        <td colSpan={3} className="p-2.5 border-r border-slate-800 font-sans font-medium">
+                          合计（{tradeSummary.count} 笔）
+                        </td>
+                        <td className="p-2.5 border-r border-slate-800 font-mono">{tradeSummary.energy}</td>
+                        <td className="p-2.5 border-r border-slate-800 font-mono text-slate-500">—</td>
+                        <td className="p-2.5 font-mono text-emerald-300 font-bold">{tradeSummary.fee}</td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </div>

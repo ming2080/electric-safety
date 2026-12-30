@@ -1,13 +1,18 @@
 import {
   DailyClearingGenerateRecord,
   DailyClearingDetailRecord,
+  DailyClearingRateBand,
   DailyClearingRecord,
+  DailyClearingSortKey,
   DailyClearingSummary,
   DailyClearingTradeRow,
+  DailyClearingTradeSummary,
   FilterOption,
-  HourlyPowerSlot
+  FilterPreset,
+  HourlyPowerSlot,
+  HourlyPowerSummary
 } from '../types';
-import { buildFilterOptions, matchesFilter } from './filterOptions';
+import { buildFilterOptions, buildPresetFilterOptions, matchesFilter, matchesPreset } from './filterOptions';
 
 /** 日清分默认清分周期 */
 export const DEFAULT_DATE_RANGE = '10-15 ~ 10-16';
@@ -93,15 +98,39 @@ export function getDailyClearingTypeOptions(records: DailyClearingRecord[]): Fil
   );
 }
 
-/** 按交易品种与关键字筛选日清分记录，关键字可搜用户号、名称与用户类型 */
+/** 解析执行度百分比字符串，如 "99.02%" 转为 99.02，无法解析时按 0 处理 */
+export function parseDailyClearingRate(rate: string): number {
+  const parsed = Number.parseFloat(rate.replace('%', ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** 执行度分档定义：达标、关注、偏低三档与列表徽章分档口径一致 */
+export const DAILY_CLEARING_RATE_PRESETS: FilterPreset<DailyClearingRecord>[] = [
+  { value: '达标', label: '达标（≥95%）', match: (r) => parseDailyClearingRate(r.rate) >= 95 },
+  {
+    value: '关注',
+    label: '关注（80%–95%）',
+    match: (r) => parseDailyClearingRate(r.rate) >= 80 && parseDailyClearingRate(r.rate) < 95,
+  },
+  { value: '偏低', label: '偏低（<80%）', match: (r) => parseDailyClearingRate(r.rate) < 80 },
+];
+
+/** 执行度分档选项：由清分记录按阈值分档推导并带条数 */
+export function getDailyClearingRateBandOptions(records: DailyClearingRecord[]): FilterOption[] {
+  return buildPresetFilterOptions(records, DAILY_CLEARING_RATE_PRESETS, '全部执行度');
+}
+
+/** 按交易品种、执行度分档与关键字筛选日清分记录，关键字可搜用户号、名称与用户类型 */
 export function filterDailyClearings(
   records: DailyClearingRecord[],
   varietyFilter: string,
-  searchQuery: string
+  searchQuery: string,
+  rateBand: DailyClearingRateBand = '全部'
 ): DailyClearingRecord[] {
   const query = searchQuery.trim().toLowerCase();
   return records.filter((record) => {
     if (!matchesFilter(varietyFilter, record.type)) return false;
+    if (!matchesPreset(rateBand, DAILY_CLEARING_RATE_PRESETS, record)) return false;
     if (
       query &&
       !record.userNo.toLowerCase().includes(query) &&
@@ -114,6 +143,32 @@ export function filterDailyClearings(
   });
 }
 
+/** 日清分排序选项：默认按执行开始时间降序，其余便于定位低执行度与高收益记录 */
+export const DAILY_CLEARING_SORT_OPTIONS: { value: DailyClearingSortKey; label: string }[] = [
+  { value: 'startTimeDesc', label: '执行时间降序' },
+  { value: 'rateAsc', label: '执行度升序' },
+  { value: 'revenueDesc', label: '交易收益降序' },
+  { value: 'execPowerDesc', label: '执行量降序' },
+];
+
+/** 按所选方式排序日清分记录，不改变原数组顺序 */
+export function sortDailyClearings(
+  records: DailyClearingRecord[],
+  sortKey: DailyClearingSortKey
+): DailyClearingRecord[] {
+  const sorted = [...records];
+  switch (sortKey) {
+    case 'rateAsc':
+      return sorted.sort((a, b) => parseDailyClearingRate(a.rate) - parseDailyClearingRate(b.rate));
+    case 'revenueDesc':
+      return sorted.sort((a, b) => parseDailyAmount(b.revenue) - parseDailyAmount(a.revenue));
+    case 'execPowerDesc':
+      return sorted.sort((a, b) => parseDailyAmount(b.execPower) - parseDailyAmount(a.execPower));
+    default:
+      return sorted.sort((a, b) => b.startTime.localeCompare(a.startTime));
+  }
+}
+
 function parseDailyAmount(value: string): number {
   const parsed = Number.parseFloat(value.replace(/,/g, ''));
   return Number.isFinite(parsed) ? parsed : 0;
@@ -123,7 +178,7 @@ function formatDailyAmount(value: number): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-/** 筛选合计：条数、参与交易次数、出清量、执行量与交易收益随筛选实时汇总 */
+/** 筛选合计：条数、交易次数、出清/执行量、收益、整体执行度与分档分布随筛选实时汇总 */
 export function summarizeDailyClearings(records: DailyClearingRecord[]): DailyClearingSummary {
   const sums = records.reduce(
     (acc, record) => ({
@@ -134,11 +189,44 @@ export function summarizeDailyClearings(records: DailyClearingRecord[]): DailyCl
     }),
     { trades: 0, clearing: 0, exec: 0, revenue: 0 }
   );
+  const bandCount = (band: DailyClearingRateBand) =>
+    records.filter((record) => matchesPreset(band, DAILY_CLEARING_RATE_PRESETS, record)).length;
   return {
     count: records.length,
     trades: sums.trades,
     clearingPower: formatDailyAmount(sums.clearing),
     execPower: formatDailyAmount(sums.exec),
     revenue: formatDailyAmount(sums.revenue),
+    overallRate: sums.clearing > 0 ? `${((sums.exec / sums.clearing) * 100).toFixed(2)}%` : '—',
+    excellentCount: bandCount('达标'),
+    watchCount: bandCount('关注'),
+    lowCount: bandCount('偏低'),
+    typeCount: new Set(records.map((record) => record.type)).size,
+    latestStartTime: records.length
+      ? records.reduce((latest, record) => (record.startTime > latest ? record.startTime : latest), records[0].startTime)
+      : null,
+  };
+}
+
+/** 对账单交易明细合计：执行电量与费用由明细行汇总 */
+export function summarizeDailyClearingTradeRows(rows: DailyClearingTradeRow[]): DailyClearingTradeSummary {
+  return {
+    count: rows.length,
+    energy: formatDailyAmount(rows.reduce((sum, row) => sum + parseDailyAmount(row.energy), 0)),
+    fee: formatDailyAmount(rows.reduce((sum, row) => sum + parseDailyAmount(row.fee), 0)),
+  };
+}
+
+/** 逐小时出清功率汇总：峰值、峰值时段、调控时段功率与有出力时段数由柱数据推导 */
+export function summarizeHourlyPower(slots: HourlyPowerSlot[]): HourlyPowerSummary {
+  const peak = slots.reduce(
+    (best, slot) => (slot.power > best.power ? slot : best),
+    slots[0] ?? { hour: '—', power: 0, isControl: false }
+  );
+  return {
+    peakPower: peak.power,
+    peakHour: peak.hour,
+    controlPower: slots.filter((slot) => slot.isControl).reduce((sum, slot) => sum + slot.power, 0),
+    activeHours: slots.filter((slot) => slot.power > 0).length,
   };
 }
