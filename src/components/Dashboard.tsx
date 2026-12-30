@@ -4,7 +4,7 @@ import {
   Search, Plus, Filter, AlertTriangle, CheckCircle2, Zap, Cpu, 
   TrendingUp, Users, ChevronRight, Activity, RefreshCw, Eye, Calendar, CloudSun, UserCheck, ShieldCheck, ArrowLeft, BarChart3, Layers, Sun, Wind, BatteryCharging, Factory, Home, FolderTree, DollarSign, Send, Download, Building2, PieChart, ArrowUpRight, 
 } from 'lucide-react';
-import { AppNavItem, AppNavSubItem, HazardItem, MarketSubTab, OperationSubTab, PerspectiveMode, PlantMenuGroupId, SubstationNode, TopTab, User, UserRole } from '../types';
+import { AppNavItem, AppNavSubItem, HazardItem, HazardLevelFilter, HazardStatusFilter, MarketSubTab, OperationSubTab, PerspectiveMode, PlantMenuGroupId, SubstationNode, TopTab, User, UserRole } from '../types';
 import { 
   INITIAL_HAZARDS, MOCK_SUBSTATIONS, MOCK_USERS, 
   MOCK_CONSUMPTION_RESOURCES, MOCK_CONSUMPTION_LOAD_ITEMS, MOCK_MARKET_VARIETY_STATS, MOCK_SPOT_MARKET_CARDS, MOCK_LONG_TERM_CARDS, MOCK_MARKET_PUBLICATIONS, MOCK_SETTLEMENT_BILLS, MOCK_SETTLEMENT_DETAILS,
@@ -74,6 +74,14 @@ import {
   PLANT_MENU_DEFAULT_EXPANDED,
   plantTabLabel
 } from '../data/plantMenu';
+import {
+  buildHazardLevelOptions,
+  buildHazardStatusOptions,
+  filterHazards,
+  summarizeHazardLedger
+} from '../data/hazardLedger';
+import { FilterSelect } from './FilterSelect';
+import { HazardLedgerSummaryBar } from './HazardLedgerSummaryBar';
 import { AppHeader } from './AppHeader';
 import { ModeStatusRibbon } from './ModeStatusRibbon';
 import {
@@ -136,7 +144,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
   const [hazards, setHazards] = useState<HazardItem[]>(INITIAL_HAZARDS);
   const [substations, setSubstations] = useState<SubstationNode[]>(MOCK_SUBSTATIONS);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterLevel, setFilterLevel] = useState<string>('all');
+  const [filterLevel, setFilterLevel] = useState<HazardLevelFilter>('all');
+  const [filterStatus, setFilterStatus] = useState<HazardStatusFilter>('all');
   const [consumptionSearch, setConsumptionSearch] = useState('');
   const [consumptionRiskFilter, setConsumptionRiskFilter] = useState<string>('all');
   const [pubSearchQuery, setPubSearchQuery] = useState('');
@@ -279,6 +288,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
   const feePathDWide = `M ${feePointsWide.join(' L ')}`;
 
   const activeSettlement = settlementData[activeSettlementIdx] || settlementData[9];
+
+  // 隐患台账筛选：关键字/级别/状态三条件真实过滤，下拉选项与汇总由台账推导
+  const hazardLevelOptions = buildHazardLevelOptions(hazards);
+  const hazardStatusOptions = buildHazardStatusOptions(hazards);
+  const filteredHazards = filterHazards(hazards, searchQuery, filterLevel, filterStatus);
+  const hazardLedgerSummary = summarizeHazardLedger(filteredHazards, hazards.length);
 
   // Filtered Consumption Resources
   const filteredConsumptionList = MOCK_CONSUMPTION_RESOURCES.filter(cr => {
@@ -3465,16 +3480,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                   />
                 </div>
 
-                <select
+                <FilterSelect
                   value={filterLevel}
-                  onChange={(e) => setFilterLevel(e.target.value)}
+                  onChange={(value) => setFilterLevel(value as HazardLevelFilter)}
+                  options={hazardLevelOptions}
                   className="px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
-                >
-                  <option value="all">全部级别</option>
-                  <option value="重大隐患">🔴 重大隐患</option>
-                  <option value="较大隐患">🟠 较大隐患</option>
-                  <option value="一般隐患">🟡 一般隐患</option>
-                </select>
+                />
+                <FilterSelect
+                  value={filterStatus}
+                  onChange={(value) => setFilterStatus(value as HazardStatusFilter)}
+                  options={hazardStatusOptions}
+                  className="px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-cyan-400"
+                />
               </div>
 
               <div className="flex items-center gap-3 w-full md:w-auto justify-end">
@@ -3496,6 +3513,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
               </div>
             </div>
 
+            <HazardLedgerSummaryBar summary={hazardLedgerSummary} />
+
             {/* Table */}
             <div className="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-lg overflow-hidden">
               <div className="overflow-x-auto">
@@ -3513,7 +3532,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800 text-sm">
-                    {hazards.map((h) => (
+                    {filteredHazards.map((h) => (
                       <tr key={h.id} className="hover:bg-slate-800/40 transition-colors">
                         <td className="py-3.5 px-4 font-mono text-xs text-cyan-400">{h.code}</td>
                         <td className="py-3.5 px-4">
@@ -3558,6 +3577,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ currentUserRole, onLogout 
                         </td>
                       </tr>
                     ))}
+                    {filteredHazards.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="py-10 px-4 text-center text-sm text-slate-400">
+                          未找到符合当前筛选条件的隐患记录，可调整关键字、级别或状态后重试
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

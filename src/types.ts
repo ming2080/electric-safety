@@ -850,3 +850,23 @@ export interface ShellStatusMetric {
   value: string;
   className: string;
 }
+
+/** 隐患台账筛选：级别/状态取值含「全部」哨兵 */
+export type HazardLevelFilter = HazardLevel | 'all';
+export type HazardStatusFilter = HazardStatus | 'all';
+
+/** 隐患台账筛选后汇总：各级/各状态条数、闭环率与未闭环最近整改期限 */
+export interface HazardLedgerSummary {
+  filteredCount: number;
+  totalCount: number;
+  majorCount: number;
+  largerCount: number;
+  generalCount: number;
+  pendingCount: number;
+  rectifyingCount: number;
+  reviewingCount: number;
+  closedCount: number;
+  closedRate: number;
+  stationCount: number;
+  nearestOpenDeadline: string | null;
+}
