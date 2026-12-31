@@ -33,13 +33,20 @@ import {
   GENERATION_SUMMARY_CARDS,
   GENERATION_ZONE_GROUPS,
   GENERATION_ZONE_INFO,
+  INVERTER_SORT_OPTIONS,
+  countInverterLoadTiers,
+  inverterLoadTier,
+  sortInverters,
   summarizeFilteredInverters,
   summarizeGenerationCurve,
   summarizeGenerationInverters
 } from '../data/generationMonitoring';
 import { buildFilterOptions, matchesFilter } from '../data/filterOptions';
 import { matchesKeyword, monitoringAxisScale } from '../data/monitoringHelpers';
+import type { InverterSortKey } from '../types';
 import { FilterSelect } from './FilterSelect';
+import { GenerationInverterSummaryBar } from './GenerationInverterSummaryBar';
+import { GenerationInverterTable } from './GenerationInverterTable';
 
 interface GenerationMonitoringViewProps {
   plantName: string;
@@ -56,6 +63,8 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [inverterStatus, setInverterStatus] = useState('全部');
   const [inverterKeyword, setInverterKeyword] = useState('');
+  const [inverterTier, setInverterTier] = useState('全部');
+  const [inverterSort, setInverterSort] = useState<InverterSortKey>('loadRate');
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -71,12 +80,22 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
   const powerCurveData = GENERATION_POWER_CURVE;
   const revenueBarData = GENERATION_REVENUE_BARS;
   const allInverters = [...GENERATION_NORMAL_INVERTERS, ...GENERATION_ABNORMAL_INVERTERS];
-  // 逆变器状态选项由遥测数据去重带计数，关键字可搜 SN/名称，两组表与汇总联动筛选
+  // 逆变器状态与负载率分档选项由遥测数据推导带计数，关键字可搜 SN/名称，两组表与汇总联动筛选并可排序
   const inverterStatusOptions = buildFilterOptions(allInverters, (inv) => inv.status, '全部状态');
+  const inverterTierOptions = [
+    { value: '全部', label: '全部负载率', count: allInverters.length },
+    ...countInverterLoadTiers(allInverters).map((item) => ({
+      value: item.tier,
+      label: item.tier,
+      count: item.count
+    }))
+  ];
   const matchesInverter = (inv: (typeof allInverters)[number]) =>
-    matchesFilter(inverterStatus, inv.status) && matchesKeyword([inv.sn, inv.name], inverterKeyword);
-  const normalInverters = GENERATION_NORMAL_INVERTERS.filter(matchesInverter);
-  const abnormalInverters = GENERATION_ABNORMAL_INVERTERS.filter(matchesInverter);
+    matchesFilter(inverterStatus, inv.status) &&
+    matchesFilter(inverterTier, inverterLoadTier(inv)) &&
+    matchesKeyword([inv.sn, inv.name], inverterKeyword);
+  const normalInverters = sortInverters(GENERATION_NORMAL_INVERTERS.filter(matchesInverter), inverterSort);
+  const abnormalInverters = sortInverters(GENERATION_ABNORMAL_INVERTERS.filter(matchesInverter), inverterSort);
   const inverterSummary = summarizeGenerationInverters(allInverters);
   const filteredInverterSummary = summarizeFilteredInverters([...normalInverters, ...abnormalInverters]);
   // 发电曲线/收益柱纵轴上限由逐时数据推导，峰值与合计汇总随数据联动
@@ -320,15 +339,25 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <span className="w-2 h-4 bg-amber-400 rounded-full shadow-[0_0_10px_#f59e0b]"></span>
-            <h3 className="font-bold text-white text-sm font-sans tracking-wide">设备发电监测 (按近期时间降序排列)</h3>
+            <h3 className="font-bold text-white text-sm font-sans tracking-wide">设备发电监测</h3>
           </div>
           <span className="text-[11px] text-slate-400">
-            逆变器群实时遥测状态监控 · 共 {inverterSummary.total} 台 · {inverterSummary.abnormalCount} 台异常 ·
-            筛选 {filteredInverterSummary.count} 台（异常 {filteredInverterSummary.abnormal}）· 实时功率合计 {filteredInverterSummary.activePower} kW
+            逆变器群实时遥测状态监控 · 共 {inverterSummary.total} 台 · {inverterSummary.abnormalCount} 台异常
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <FilterSelect value={inverterStatus} onChange={setInverterStatus} options={inverterStatusOptions} />
+          <FilterSelect value={inverterStatus} onChange={setInverterStatus} options={inverterStatusOptions} ariaLabel="逆变器状态筛选" />
+          <FilterSelect value={inverterTier} onChange={setInverterTier} options={inverterTierOptions} ariaLabel="逆变器负载率分档筛选" />
+          <select
+            aria-label="逆变器排序方式"
+            value={inverterSort}
+            onChange={(e) => setInverterSort(e.target.value as InverterSortKey)}
+            className="bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400"
+          >
+            {INVERTER_SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
           <input
             type="text"
             placeholder="搜逆变器 SN/名称..."
@@ -337,79 +366,23 @@ export const GenerationMonitoringView: React.FC<GenerationMonitoringViewProps> =
             className="bg-slate-950 border border-slate-800 text-slate-200 placeholder-slate-500 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-cyan-400 w-52"
           />
         </div>
+        <GenerationInverterSummaryBar summary={filteredInverterSummary} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Table 1: Normal Inverter Group */}
-          <div className="bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
-            <div className="bg-slate-900 px-4 py-2.5 border-b border-slate-800 text-xs font-bold text-cyan-300 flex items-center justify-between">
-              <span>主路正常并网逆变器组 ({normalInverters.length} 台)</span>
-              <span className="text-[10px] text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded">● 运行正常</span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-center text-xs">
-                <thead>
-                  <tr className="bg-slate-900/60 text-slate-400 border-b border-slate-800 text-[11px]">
-                    <th className="p-2.5">状态</th>
-                    <th className="p-2.5">逆变器SN</th>
-                    <th className="p-2.5">逆变器名称</th>
-                    <th className="p-2.5">额定功率</th>
-                    <th className="p-2.5">实时功率</th>
-                    <th className="p-2.5">当日发电量</th>
-                    <th className="p-2.5">累计发电量</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60">
-                  {normalInverters.map((inv, idx) => (
-                    <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="p-2.5"><span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px]">正常</span></td>
-                      <td className="p-2.5 font-mono text-cyan-300">{inv.sn}</td>
-                      <td className="p-2.5 font-mono text-slate-300">{inv.name}</td>
-                      <td className="p-2.5 font-mono text-slate-300">{inv.rated}</td>
-                      <td className="p-2.5 font-mono text-amber-300 font-bold">{inv.active}</td>
-                      <td className="p-2.5 font-mono text-slate-200">{inv.daily}</td>
-                      <td className="p-2.5 font-mono text-emerald-300">{inv.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Table 2: Abnormal / Other Inverter Group */}
-          <div className="bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
-            <div className="bg-slate-900 px-4 py-2.5 border-b border-slate-800 text-xs font-bold text-amber-300 flex items-center justify-between">
-              <span>支路告警或降额运行逆变器组 ({abnormalInverters.length} 台)</span>
-              <span className="text-[10px] text-amber-400 bg-amber-950 px-2 py-0.5 rounded">● 注意监控</span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-center text-xs">
-                <thead>
-                  <tr className="bg-slate-900/60 text-slate-400 border-b border-slate-800 text-[11px]">
-                    <th className="p-2.5">状态</th>
-                    <th className="p-2.5">逆变器SN</th>
-                    <th className="p-2.5">逆变器名称</th>
-                    <th className="p-2.5">额定功率</th>
-                    <th className="p-2.5">实时功率</th>
-                    <th className="p-2.5">当日发电量</th>
-                    <th className="p-2.5">累计发电量</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60">
-                  {abnormalInverters.map((inv, idx) => (
-                    <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="p-2.5"><span className={`px-2 py-0.5 rounded text-[10px] ${inv.status === '异常' ? 'bg-rose-950 text-rose-300 border border-rose-800 animate-pulse' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}`}>{inv.status}</span></td>
-                      <td className="p-2.5 font-mono text-cyan-300">{inv.sn}</td>
-                      <td className="p-2.5 font-mono text-slate-300">{inv.name}</td>
-                      <td className="p-2.5 font-mono text-slate-300">{inv.rated}</td>
-                      <td className="p-2.5 font-mono text-amber-300 font-bold">{inv.active}</td>
-                      <td className="p-2.5 font-mono text-slate-200">{inv.daily}</td>
-                      <td className="p-2.5 font-mono text-emerald-300">{inv.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <GenerationInverterTable
+            title="主路正常并网逆变器组"
+            badge="● 运行正常"
+            badgeClassName="text-emerald-400 bg-emerald-950"
+            titleClassName="text-cyan-300"
+            inverters={normalInverters}
+          />
+          <GenerationInverterTable
+            title="支路告警或降额运行逆变器组"
+            badge="● 注意监控"
+            badgeClassName="text-amber-400 bg-amber-950"
+            titleClassName="text-amber-300"
+            inverters={abnormalInverters}
+          />
         </div>
       </div>
     </div>

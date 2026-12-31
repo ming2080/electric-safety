@@ -803,12 +803,30 @@ export interface GenerationCurveSummary {
   peakRevenue: number;
 }
 
+/** 逆变器负载率分档：由实时功率占额定功率比例推导 */
+export type InverterLoadTier = '正常出力' | '降额运行' | '无出力';
+
+/** 逆变器列表排序方式 */
+export type InverterSortKey = 'loadRate' | 'active' | 'daily' | 'rated';
+
 /** 发电监测页筛选后逆变器汇总：activePower 为实时功率合计（kW，千分位字符串） */
 export interface InverterFilterSummary {
   count: number;
   abnormal: number;
   normal: number;
   activePower: string;
+  /** 筛选后平均负载率（%），无数据时为 0 */
+  avgLoadRate: number;
+  /** 筛选后降额运行台数 */
+  deratedCount: number;
+  /** 筛选后无出力台数 */
+  stoppedCount: number;
+}
+
+/** 逆变器负载率分档计数，筛选下拉与汇总条共用 */
+export interface InverterLoadTierCount {
+  tier: InverterLoadTier;
+  count: number;
 }
 
 export interface MonthlySettlementSummary {

@@ -6,7 +6,10 @@ import {
   GenerationZoneGroup,
   GenerationZoneInfo,
   GenerationCurveSummary,
-  InverterFilterSummary
+  InverterFilterSummary,
+  InverterLoadTier,
+  InverterLoadTierCount,
+  InverterSortKey
 } from '../types';
 
 /** 监测综合信息：6 张汇总卡 */
@@ -189,15 +192,80 @@ export function summarizeGenerationCurve(
   };
 }
 
-/** 筛选后逆变器汇总：台数、异常数与实时功率合计随状态/关键字筛选联动 */
+/** 逆变器负载率分档阈值（%）：达到该值视为正常出力，介于 0 与该值之间为降额运行 */
+export const INVERTER_LOAD_RATE_THRESHOLD = 20;
+
+/** 逆变器排序选项：值与中文标签，页面下拉由配置驱动渲染 */
+export const INVERTER_SORT_OPTIONS: { value: InverterSortKey; label: string }[] = [
+  { value: 'loadRate', label: '按负载率降序' },
+  { value: 'active', label: '按实时功率降序' },
+  { value: 'daily', label: '按当日发电量降序' },
+  { value: 'rated', label: '按额定功率降序' }
+];
+
+/** 解析带单位的功率/电量字符串为数值（如 '8.804 kW'、'4.2万kWh'），无法解析时为 0 */
+export function parseInverterValue(text: string): number {
+  const value = parseFloat(text);
+  if (Number.isNaN(value)) return 0;
+  return text.includes('万') ? value * 10000 : value;
+}
+
+/** 逆变器负载率（%）：实时功率占额定功率比例，额定功率为 0 时为 0 */
+export function inverterLoadRate(inv: GenerationInverter): number {
+  const rated = parseInverterValue(inv.rated);
+  if (!rated) return 0;
+  return (parseInverterValue(inv.active) / rated) * 100;
+}
+
+/** 由负载率推导分档：无出力 / 降额运行 / 正常出力 */
+export function inverterLoadTier(inv: GenerationInverter): InverterLoadTier {
+  const rate = inverterLoadRate(inv);
+  if (rate <= 0) return '无出力';
+  return rate >= INVERTER_LOAD_RATE_THRESHOLD ? '正常出力' : '降额运行';
+}
+
+/** 负载率分档计数：按正常出力、降额运行、无出力固定顺序返回，供筛选下拉带计数 */
+export function countInverterLoadTiers(inverters: GenerationInverter[]): InverterLoadTierCount[] {
+  const tiers: InverterLoadTier[] = ['正常出力', '降额运行', '无出力'];
+  return tiers.map((tier) => ({
+    tier,
+    count: inverters.filter((inv) => inverterLoadTier(inv) === tier).length
+  }));
+}
+
+/** 逆变器列表排序：按所选指标降序，不改变原数组顺序 */
+export function sortInverters(inverters: GenerationInverter[], sortKey: InverterSortKey): GenerationInverter[] {
+  const metric = (inv: GenerationInverter): number => {
+    switch (sortKey) {
+      case 'active':
+        return parseInverterValue(inv.active);
+      case 'daily':
+        return parseInverterValue(inv.daily);
+      case 'rated':
+        return parseInverterValue(inv.rated);
+      default:
+        return inverterLoadRate(inv);
+    }
+  };
+  return [...inverters].sort((a, b) => metric(b) - metric(a));
+}
+
+/** 筛选后逆变器汇总：台数、异常数、实时功率合计与负载率分档随筛选联动 */
 export function summarizeFilteredInverters(inverters: GenerationInverter[]): InverterFilterSummary {
   const abnormal = inverters.filter((inv) => inv.status === '异常').length;
-  const active = inverters.reduce((s, inv) => s + (parseFloat(inv.active) || 0), 0);
+  const active = inverters.reduce((s, inv) => s + parseInverterValue(inv.active), 0);
+  const tierCounts = countInverterLoadTiers(inverters);
+  const avgLoadRate = inverters.length
+    ? inverters.reduce((s, inv) => s + inverterLoadRate(inv), 0) / inverters.length
+    : 0;
   return {
     count: inverters.length,
     abnormal,
     normal: inverters.length - abnormal,
-    activePower: active.toLocaleString('zh-CN', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+    activePower: active.toLocaleString('zh-CN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }),
+    avgLoadRate: Math.round(avgLoadRate * 10) / 10,
+    deratedCount: tierCounts.find((item) => item.tier === '降额运行')?.count ?? 0,
+    stoppedCount: tierCounts.find((item) => item.tier === '无出力')?.count ?? 0
   };
 }
 
